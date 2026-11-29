@@ -18,7 +18,8 @@ export const STATS = [
 const BUILD_SCALE = { slim: 0.96, normal: 1, big: 1.08 };
 
 // XP yang dibutuhkan untuk naik dari level L ke L+1
-export const xpToNext = (L) => (L >= MAX_LEVEL ? Infinity : 50 + 25 * L + 2 * L * L);
+// Level 2 butuh beberapa aktivitas, level 10 beberapa hari, level 100 kira-kira setahun main rutin.
+export const xpToNext = (L) => (L >= MAX_LEVEL ? Infinity : 200 + 80 * L + 4 * L * L);
 
 export function statBonus(stats) {
   const b = {};
@@ -164,11 +165,13 @@ export function fightReward(tier, won, draw, roundsWon) {
 
 export const TRAINING_BONUS_PER_DAY = 3;
 
+// score = skor minigame. Skala per minigame supaya permainan bagus memberi XP setara.
+const TRAIN_SCALE = { combo: 150, refleks: 25, tali: 8 };
+export const TRAINING_XP_CAP = 120;
 export function trainingReward(kind, score, bonus) {
-  // samsak: score = total damage ; tahan: score = poin bertahan
-  const base = kind === 'samsak' ? 20 + score / 25 : 20 + score * 3;
-  const xp = Math.round(Math.min(250, base) * (bonus ? 2 : 1));
-  const coins = Math.round(10 + Math.min(40, xp / 10));
+  const base = 15 + score / (TRAIN_SCALE[kind] || 50);
+  const xp = Math.round(Math.min(TRAINING_XP_CAP, base) * (bonus ? 2 : 1));
+  const coins = Math.round(8 + Math.min(30, xp / 8));
   return { xp, coins };
 }
 

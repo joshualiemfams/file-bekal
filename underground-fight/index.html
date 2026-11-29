@@ -68,6 +68,7 @@
           <button role="tab" data-tab="tarung" class="on">Tarung</button>
           <button role="tab" data-tab="latihan">Latihan</button>
           <button role="tab" data-tab="stats">Stats <em id="pointsBadge" hidden></em></button>
+          <button role="tab" data-tab="skor">Skor</button>
           <button role="tab" data-tab="lemari">Lemari</button>
           <button role="tab" data-tab="misi">Misi <em id="missionBadge" hidden></em></button>
         </nav>
@@ -86,17 +87,18 @@
 
         <div class="tab-panel" data-panel="latihan" hidden>
           <h2>Sasana</h2>
-          <p class="hint">Latihan memberi XP dan koin. <b id="bonusLeft">3</b> sesi pertama setiap hari dapat <b>XP x2</b>.</p>
-          <div class="cards two">
-            <button class="card train" data-train="samsak">
-              <b>Pukul Samsak</b>
-              <span>30 detik. Pukul dan sambung combo sebanyak mungkin. XP dari total damage.</span>
-            </button>
-            <button class="card train" data-train="tahan">
-              <b>Tahan Serangan</b>
-              <span>30 detik diserang terus. Tahan (block) sebanyak mungkin. Gagal kalau kena 6 kali.</span>
-            </button>
-          </div>
+          <p class="hint">Minigame latihan memberi XP dan koin, dan skor terbaikmu masuk papan skor mingguan. <b id="bonusLeft">3</b> sesi pertama hari ini dapat <b>XP x2</b>.</p>
+          <div id="trainList" class="cards three"></div>
+        </div>
+
+        <div class="tab-panel" data-panel="skor" hidden>
+          <h2>Papan skor minggu ini <small id="resetIn"></small></h2>
+          <div id="boardGames" class="chips"></div>
+          <p id="boardNote" class="hint small"></p>
+          <ol id="boardList" class="board"></ol>
+          <p id="boardMe" class="hint"></p>
+          <h2 class="sub">Juara minggu lalu</h2>
+          <ul id="champList" class="champs"></ul>
         </div>
 
         <div class="tab-panel" data-panel="stats" hidden>

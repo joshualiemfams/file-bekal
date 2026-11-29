@@ -1,4 +1,4 @@
-import { Match, createFighter, STAGE, TAHAN_LIVES } from './engine.js';
+import { Match, createFighter, STAGE } from './engine.js';
 import { STYLES, NPCS } from './fighters.js';
 import { SLOTS, ITEMS, SKINS } from './cosmetics.js';
 import {
@@ -8,6 +8,8 @@ import {
   ensureDaily, trackMissions, claimMission,
 } from './progress.js';
 import { createBot, botInput } from './ai.js';
+import { MINIGAMES, createMinigame } from './minigames.js';
+import { Leaderboard, msToReset, formatCountdown } from './leaderboard.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { drawArena, drawFighter, drawHUD, FX, comicText } from './render.js';
@@ -37,9 +39,11 @@ function resize() {
 }
 function placeTopbar() {
   const r = canvas.getBoundingClientRect();
-  const inFight = document.body.dataset.scene === 'fight';
+  const sc = document.body.dataset.scene;
+  const inFight = sc === 'fight' || sc === 'minigame';
   topbar.style.left = `${inFight ? r.left + r.width / 2 : innerWidth - 60}px`;
-  topbar.style.top = `${inFight ? r.top + 84 * scale : innerHeight - 56}px`;
+  // saat minigame: di bawah tengah agar tidak menutupi jalur ikon
+  topbar.style.top = `${sc === 'minigame' ? r.top + 496 * scale : inFight ? r.top + 84 * scale : innerHeight - 56}px`;
 }
 addEventListener('resize', resize);
 
@@ -64,18 +68,24 @@ let profile = loadProfile();
 const game = {
   scene: 'menu', t: 0, match: null, bot: null, fx: new FX(), paused: false, endT: 0, fightT: -1,
   combo: [null, null], mode: null, // mode: {type:'fight'|'versus'|'training', npc, tier, kind, bonus}
-  tab: 'tarung', npcId: 'jago', tierId: 'sedang', slot: 'atasan',
+  tab: 'tarung', npcId: 'jago', tierId: 'sedang', slot: 'atasan', board: 'combo', mg: null, prevAct: {},
 };
 
 function save() { if (profile) saveProfile(profile); }
+
+const lb = new Leaderboard();
+lb.onChange(() => { if (game.scene === 'hub' && (game.tab === 'skor' || game.tab === 'latihan')) renderHub(); });
+lb.init();
+setInterval(() => { if (game.scene === 'hub' && game.tab === 'skor') $('resetIn').textContent = `Reset Senin 00.00 WIB, ${formatCountdown(msToReset())} lagi`; }, 30000);
 
 function setScene(s) {
   game.scene = s;
   game.t = 0;
   document.body.dataset.scene = s;
   topbar.classList.remove('hide');
-  touchUI.classList.toggle('show', s === 'fight' && isTouch);
-  $('pauseBtn').classList.toggle('show', s === 'fight');
+  const playing = s === 'fight' || s === 'minigame';
+  touchUI.classList.toggle('show', playing && isTouch);
+  $('pauseBtn').classList.toggle('show', playing);
   $('create').hidden = s !== 'create';
   $('hub').hidden = s !== 'hub';
   $('reward').hidden = s !== 'reward';
@@ -83,7 +93,7 @@ function setScene(s) {
   if (s === 'hub') renderHub();
 }
 
-$('pauseBtn').addEventListener('click', () => { if (game.scene === 'fight') game.paused = !game.paused; });
+$('pauseBtn').addEventListener('click', () => { if (game.scene === 'fight' || game.scene === 'minigame') game.paused = !game.paused; });
 const muteBtn = $('muteBtn');
 muteBtn.addEventListener('click', () => { sfx.unlock(); sfx.muted = !sfx.muted; muteBtn.textContent = sfx.muted ? '🔇' : '🔊'; });
 
@@ -199,7 +209,7 @@ function renderHub() {
   for (const b of document.querySelectorAll('.tabs button')) b.classList.toggle('on', b.dataset.tab === game.tab);
   for (const panel of document.querySelectorAll('.tab-panel')) panel.hidden = panel.dataset.panel !== game.tab;
 
-  ({ tarung: renderTarung, latihan: renderLatihan, stats: renderStats, lemari: renderLemari, misi: renderMisi })[game.tab]();
+  ({ tarung: renderTarung, latihan: renderLatihan, skor: renderSkor, stats: renderStats, lemari: renderLemari, misi: renderMisi })[game.tab]();
 }
 
 function npcLevel(tier) {
@@ -228,6 +238,46 @@ function renderTarung() {
 function renderLatihan() {
   const left = Math.max(0, TRAINING_BONUS_PER_DAY - ensureDaily(profile).trainingsToday);
   $('bonusLeft').textContent = left;
+  $('trainList').replaceChildren(...MINIGAMES.map((g) => {
+    const top = lb.top(g.id);
+    const mine = lb.myBest(g.id);
+    const b = el('button', { type: 'button', class: 'card train' },
+      el('b', {}, g.name), el('span', {}, g.desc),
+      el('span', { class: 'best' }, 'Rekor kamu minggu ini', el('b', {}, mine ? mine.toLocaleString('id-ID') : '-')),
+      el('span', { class: 'best' }, top ? `#1 ${top.name}` : '#1 belum ada', el('b', {}, top ? top.score.toLocaleString('id-ID') : '-')));
+    b.onclick = () => {
+      sfx.confirm();
+      startMode({ type: 'training', kind: g.id, bonus: ensureDaily(profile).trainingsToday < TRAINING_BONUS_PER_DAY });
+    };
+    return b;
+  }));
+}
+
+function renderSkor() {
+  $('resetIn').textContent = `Reset Senin 00.00 WIB, ${formatCountdown(msToReset())} lagi`;
+  $('boardGames').replaceChildren(...MINIGAMES.map((g) => {
+    const b = el('button', { type: 'button', class: game.board === g.id ? 'on' : '' }, g.name);
+    b.onclick = () => { game.board = g.id; sfx.blip(); renderHub(); };
+    return b;
+  }));
+  $('boardNote').textContent = lb.error || (lb.mode === 'local'
+    ? 'Mode offline: papan skor bersama belum tersambung, jadi yang tampil hanya skormu sendiri.'
+    : lb.mode === 'loading' ? 'Memuat papan skor...' : 'Skor tertinggi minggu ini jadi nomor 1. Hanya rekor terbaik tiap pemain yang dihitung.');
+  const rows = lb.rows(game.board);
+  const list = rows.slice(0, 50).map((r, i) => {
+    const dot = el('i', { class: 'dot' });
+    dot.style.background = r.skin || '#e8a774';
+    return el('li', { class: r.me ? 'me' : '' },
+      el('span', { class: 'rk' }, `#${i + 1}`), dot, el('span', { class: 'nm' }, r.name + (r.me ? ' (kamu)' : '')),
+      el('span', { class: 'lvl' }, `LV ${r.level}`), el('span', { class: 'sc' }, r.score.toLocaleString('id-ID')));
+  });
+  $('boardList').replaceChildren(...(list.length ? list : [el('li', { class: 'empty' }, 'Belum ada skor minggu ini. Jadilah yang pertama!')]));
+  const myIdx = rows.findIndex((r) => r.me);
+  $('boardMe').textContent = myIdx >= 0 ? `Peringkatmu: #${myIdx + 1} dari ${rows.length} pemain.` : 'Kamu belum punya skor minggu ini untuk minigame ini.';
+  $('champList').replaceChildren(...MINIGAMES.map((g) => {
+    const c = lb.rows(g.id, 'previous')[0];
+    return el('li', {}, el('span', {}, g.name), el('span', {}, c ? `${c.name} ` : 'Belum ada', c ? el('b', {}, c.score.toLocaleString('id-ID')) : ''));
+  }));
 }
 
 function renderStats() {
@@ -333,14 +383,17 @@ function startMode(mode) {
   input.twoPlayer = mode.type === 'versus';
   const me = playerDef(profile);
   if (mode.type === 'training') {
-    if (mode.kind === 'samsak') {
-      game.match = new Match(me, BAG_DEF, { training: 'samsak', roundTime: 30 });
-      game.bot = null;
-    } else {
-      const npc = NPCS[Math.floor(Math.random() * NPCS.length)];
-      game.match = new Match(me, npcDef(npc, profile.level), { training: 'tahan', roundTime: 30 });
-      game.bot = createBot('sparring');
-    }
+    const npc = NPCS[Math.floor(Math.random() * NPCS.length)];
+    game.fx = new FX();
+    game.mg = createMinigame(mode.kind, {
+      playerDef: me, bagDef: BAG_DEF, npcDefPick: npcDef(npc, profile.level), fx: game.fx, sfx,
+      keys: isTouch ? { punch: 'P', kick: 'T', block: 'H', dodge: 'HINDAR', up: '▲' } : { punch: 'J', kick: 'K', block: 'S', dodge: 'SPASI', up: 'W' },
+    });
+    game.paused = false;
+    game.endT = 0;
+    game.prevAct = input.players()[0];
+    setScene('minigame');
+    return;
   } else {
     const npc = NPCS.find((n) => n.id === mode.npc);
     const lv = mode.type === 'versus' ? profile.level : npcLevel(mode.tier);
@@ -357,61 +410,34 @@ function startMode(mode) {
 
 $('fightBtn').addEventListener('click', () => { sfx.confirm(); startMode({ type: 'fight', npc: game.npcId, tier: game.tierId }); });
 $('versusBtn').addEventListener('click', () => { sfx.confirm(); startMode({ type: 'versus', npc: game.npcId }); });
-for (const b of document.querySelectorAll('[data-train]')) {
-  b.addEventListener('click', () => {
-    const daily = ensureDaily(profile);
-    sfx.confirm();
-    startMode({ type: 'training', kind: b.dataset.train, bonus: daily.trainingsToday < TRAINING_BONUS_PER_DAY });
-  });
-}
 $('againBtn').addEventListener('click', () => { sfx.confirm(); startMode(game.mode); });
 $('homeBtn').addEventListener('click', () => { sfx.blip(); setScene('hub'); });
 
 // ---------- Hasil & hadiah ----------
-function finishMode() {
-  const m = game.match;
-  const me = m.fighters[0];
-  const mode = game.mode;
-  const list = [];
-  let title, sub, ups = [];
-  const st = me.stats;
+async function finishMinigame() {
+  const mg = game.mg, mode = game.mode;
+  const r = trainingReward(mode.kind, mg.score, mode.bonus);
+  const daily = ensureDaily(profile);
+  daily.trainingsToday++;
+  profile.record.trainings++;
+  profile.coins += r.coins;
+  const ups = addXp(profile, r.xp);
+  trackMissions(profile, { trainings: 1 });
+  save();
+  const info = MINIGAMES.find((g) => g.id === mode.kind);
+  const list = [...mg.summary(), ['XP', `+${r.xp}${mode.bonus ? ' (bonus x2)' : ''}`], ['Koin', `+${r.coins}`]];
+  showReward(`${info.name} selesai!`, mg.endReason, list, ups);
+  const res = await lb.submit(mode.kind, mg.score, { name: profile.name, level: profile.level, style: profile.style, skin: profile.skin });
+  const badge = el('div', { class: 'record-badge' }, res.record
+    ? `Rekor baru minggu ini! Peringkat #${res.rank} dari ${res.total}.`
+    : `Rekor minggu ini tetap ${lb.myBest(mode.kind).toLocaleString('id-ID')}. Peringkat #${res.rank || '-'} dari ${res.total}.`);
+  $('rewardList').before(badge);
+  game.rewardBadge = badge;
+}
 
-  if (mode.type === 'versus') {
-    const w = m.result.winner;
-    title = w === -1 ? 'Seri!' : `Pemain ${w + 1} menang!`;
-    sub = 'Pertandingan lawan teman tidak memberi XP.';
-  } else if (mode.type === 'training') {
-    const score = mode.kind === 'samsak' ? st.damage : st.blocked + (st.taken < TAHAN_LIVES ? 10 : 0);
-    const r = trainingReward(mode.kind, score, mode.bonus);
-    const daily = ensureDaily(profile);
-    daily.trainingsToday++;
-    profile.record.trainings++;
-    profile.coins += r.coins;
-    ups = addXp(profile, r.xp);
-    trackMissions(profile, { trainings: 1, hits: st.hits, maxCombo: st.maxCombo, specials: st.specials, blocked: st.blocked });
-    title = 'Latihan selesai!';
-    if (mode.kind === 'samsak') {
-      sub = 'Pukul samsak';
-      list.push(['Total damage', st.damage], ['Pukulan kena', st.hits], ['Combo terpanjang', `${st.maxCombo} hit`]);
-    } else {
-      sub = st.taken >= TAHAN_LIVES ? 'Kena 6 kali. Latihan terus!' : 'Bertahan sampai waktu habis! Bonus +10 poin.';
-      list.push(['Serangan ditahan', st.blocked], ['Kena pukul', `${st.taken}/${TAHAN_LIVES}`]);
-    }
-    list.push(['XP', `+${r.xp}${mode.bonus ? ' (bonus x2)' : ''}`], ['Koin', `+${r.coins}`]);
-  } else {
-    const w = m.result.winner;
-    const won = w === 0, draw = w === -1;
-    const r = fightReward(mode.tier, won, draw, me.wins);
-    profile.record[won ? 'win' : draw ? 'draw' : 'lose']++;
-    profile.coins += r.coins;
-    ups = addXp(profile, r.xp);
-    trackMissions(profile, { wins: won ? 1 : 0, hits: st.hits, maxCombo: st.maxCombo, specials: st.specials, blocked: st.blocked, kos: st.kos });
-    title = won ? 'Kamu menang!' : draw ? 'Seri!' : 'Kamu kalah!';
-    sub = `Lawan: ${m.fighters[1].def.name} LV ${m.fighters[1].def.level}`;
-    list.push(['Ronde menang', `${me.wins}-${m.fighters[1].wins}`], ['Pukulan kena', st.hits], ['Combo terpanjang', `${st.maxCombo} hit`], ['XP', `+${r.xp}`], ['Koin', `+${r.coins}`]);
-  }
-  if (mode.type !== 'versus') save();
-
+function showReward(title, sub, list, ups) {
+  game.rewardBadge?.remove();
+  game.rewardBadge = null;
   $('rewardTitle').textContent = title;
   $('rewardSub').textContent = sub;
   $('rewardList').replaceChildren(...list.map(([k, v]) => el('li', {}, el('span', {}, k), el('b', {}, String(v)))));
@@ -429,14 +455,63 @@ function finishMode() {
   setScene('reward');
 }
 
+function finishMode() {
+  const m = game.match;
+  const me = m.fighters[0];
+  const mode = game.mode;
+  const list = [];
+  let title, sub, ups = [];
+  const st = me.stats;
+
+  if (mode.type === 'versus') {
+    const w = m.result.winner;
+    title = w === -1 ? 'Seri!' : `Pemain ${w + 1} menang!`;
+    sub = 'Pertandingan lawan teman tidak memberi XP.';
+  } else {
+    const w = m.result.winner;
+    const won = w === 0, draw = w === -1;
+    const r = fightReward(mode.tier, won, draw, me.wins);
+    profile.record[won ? 'win' : draw ? 'draw' : 'lose']++;
+    profile.coins += r.coins;
+    ups = addXp(profile, r.xp);
+    trackMissions(profile, { wins: won ? 1 : 0, hits: st.hits, maxCombo: st.maxCombo, specials: st.specials, blocked: st.blocked, kos: st.kos });
+    title = won ? 'Kamu menang!' : draw ? 'Seri!' : 'Kamu kalah!';
+    sub = `Lawan: ${m.fighters[1].def.name} LV ${m.fighters[1].def.level}`;
+    list.push(['Ronde menang', `${me.wins}-${m.fighters[1].wins}`], ['Pukulan kena', st.hits], ['Combo terpanjang', `${st.maxCombo} hit`], ['XP', `+${r.xp}`], ['Koin', `+${r.coins}`]);
+  }
+  if (mode.type !== 'versus') save();
+  showReward(title, sub, list, ups);
+}
+
 // ---------- Update ----------
 function step() {
   game.t++;
   const hit = clicked();
   if (game.scene === 'fight') stepFight(hit);
+  else if (game.scene === 'minigame') stepMinigame(hit);
   clicks = [];
   input.endFrame();
   game.fx.update();
+}
+
+function stepMinigame(hit) {
+  if (input.consume('Escape', 'KeyP')) { game.paused = !game.paused; sfx.blip(); }
+  if (game.paused) {
+    if (hit === 'resume' || input.consume('Enter')) game.paused = false;
+    if (hit === 'menu' || input.consume('KeyQ')) setScene('hub');
+    return;
+  }
+  const cur = input.players()[0];
+  const pressed = {};
+  for (const k of Object.keys(cur)) pressed[k] = cur[k] && !game.prevAct[k];
+  game.prevAct = cur;
+  const mg = game.mg;
+  if (mg.done) {
+    topbar.classList.add('hide');
+    if (++game.endT === 70) finishMinigame();
+    return;
+  }
+  mg.update({ held: cur, pressed });
 }
 
 function stepFight(hit) {
@@ -492,6 +567,7 @@ function render() {
   if (fx.shake) ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
   drawArena(ctx, game.t, fx.hype);
   if (game.scene === 'fight') renderFight();
+  else if (game.scene === 'minigame') renderMinigame();
   else { ctx.fillStyle = 'rgba(18,6,43,0.35)'; ctx.fillRect(0, 0, STAGE.w, STAGE.h); }
   ctx.restore();
   if (fx.flash) { ctx.fillStyle = `rgba(255,255,255,${fx.flash / 10})`; ctx.fillRect(0, 0, STAGE.w, STAGE.h); }
@@ -506,8 +582,7 @@ function renderFight() {
   const order = b.state === 'attack' && a.state !== 'attack' ? [a, b] : [b, a];
   for (const f of order) drawFighter(ctx, f, f === a ? b : a, t);
   game.fx.draw(ctx);
-  if (m.training) trainingHUD(m, t);
-  else drawHUD(ctx, m, t, [a.def.name, b.def.name + (game.bot ? '' : ' (P2)')]);
+  drawHUD(ctx, m, t, [a.def.name, b.def.name + (game.bot ? '' : ' (P2)')]);
 
   game.combo.forEach((c, i) => {
     if (!c) return;
@@ -556,32 +631,20 @@ function renderFight() {
   }
 }
 
-function trainingHUD(m, t) {
-  const me = m.fighters[0];
-  const sec = Math.max(0, Math.ceil(m.timer / 60));
-  ctx.fillStyle = '#1a1026'; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(480, 44, 32, 0, 7); ctx.fill(); ctx.stroke();
-  comicText(ctx, String(sec), 480, 46, 36, sec <= 5 && t % 30 < 15 ? '#ff3b3b' : '#ffffff');
-  if (m.training === 'samsak') {
-    comicText(ctx, `DAMAGE ${me.stats.damage}`, 40, 40, 34, '#ffd23f', 'left');
-    comicText(ctx, `COMBO TERBAIK ${me.stats.maxCombo}`, 40, 78, 22, '#33e1ff', 'left');
-  } else {
-    comicText(ctx, `DITAHAN ${me.stats.blocked}`, 40, 40, 34, '#33e1ff', 'left');
-    for (let i = 0; i < TAHAN_LIVES; i++) {
-      ctx.fillStyle = i < TAHAN_LIVES - me.stats.taken ? '#ff3b3b' : '#3a2a55';
-      heart(ctx, 52 + i * 30, 80, 11);
-    }
-    comicText(ctx, 'Tahan: S / ↓ / tombol TAHAN', 920, 40, 20, '#ffffff', 'right');
+function renderMinigame() {
+  const mg = game.mg;
+  mg.draw(ctx, game.t);
+  game.fx.draw(ctx);
+  if (mg.done) {
+    dim(Math.min(0.5, game.endT / 60));
+    banner(mg.endReason.toUpperCase(), Math.min(0.8, game.endT / 70), '#ffd23f', 70);
   }
-  comicText(ctx, game.mode.bonus ? 'BONUS XP x2' : '', 920, 78, 22, '#7aff5a', 'right');
-}
-
-function heart(c, x, y, r) {
-  c.strokeStyle = '#1a1026'; c.lineWidth = 3;
-  c.beginPath(); c.moveTo(x, y + r);
-  c.bezierCurveTo(x - r * 1.8, y - r * 0.2, x - r * 0.8, y - r * 1.6, x, y - r * 0.5);
-  c.bezierCurveTo(x + r * 0.8, y - r * 1.6, x + r * 1.8, y - r * 0.2, x, y + r);
-  c.fill(); c.stroke();
+  if (game.paused) {
+    dim(0.7);
+    comicText(ctx, 'JEDA', 480, 200, 90, '#ffd23f');
+    bigButton('resume', 'LANJUT (Enter)', 360, 270, 240);
+    bigButton('menu', 'KE MARKAS (Q)', 360, 330, 240);
+  }
 }
 
 function banner(text, k, color, size = 90) {

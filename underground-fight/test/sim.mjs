@@ -5,6 +5,8 @@ import { NPCS } from '../js/fighters.js';
 import { createBot, botInput } from '../js/ai.js';
 import { newProfile, playerDef, npcDef, addXp, xpToNext, allocate, buyItem, equipItem, ensureDaily, trackMissions, claimMission, MAX_LEVEL, STAT_CAP, trainingReward, fightReward } from '../js/progress.js';
 import { ITEMS } from '../js/cosmetics.js';
+import { createMinigame } from '../js/minigames.js';
+import { Leaderboard, weekKey, prevWeekKey, msToReset } from '../js/leaderboard.js';
 
 let seed = 12345;
 const rng = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
@@ -50,7 +52,7 @@ const ms = new Match(playerDef(p), BAG, { training: 'samsak', roundTime: 30 });
 const fr = run(ms, [createBot('sulit', rng), null]);
 assert.equal(ms.fighters[1].x, 600, 'samsak tetap di tempat');
 assert.ok(ms.fighters[0].stats.damage > 0, 'damage ke samsak tercatat');
-console.log(`Samsak: ${ms.fighters[0].stats.damage} damage, combo ${ms.fighters[0].stats.maxCombo}, ${(fr / 60).toFixed(1)}s, XP ${trainingReward('samsak', ms.fighters[0].stats.damage, false).xp}`);
+console.log(`Engine samsak: ${ms.fighters[0].stats.damage} damage, ${(fr / 60).toFixed(1)}s`);
 
 // 4) Latihan bertahan: pemain diam terus diserang -> selesai setelah 6 kali kena
 const mt = new Match(playerDef(p), npcDef(NPCS[2], 1), { training: 'tahan', roundTime: 30 });
@@ -85,5 +87,70 @@ assert.equal(d.missions.length, 3);
 trackMissions(r, { wins: 5, trainings: 5, hits: 100, maxCombo: 9, specials: 10, blocked: 50, kos: 5 });
 assert.ok(claimMission(r, 0), 'misi bisa diklaim');
 assert.equal(claimMission(r, 0), null, 'tidak bisa klaim dua kali');
+
+
+// 7) Minigame: pemain sempurna vs pemain diam
+const fxStub = { pop() {}, hit() {}, block() {}, dust() {}, shake: 0 };
+const sfxStub = new Proxy({}, { get: () => () => {} });
+const keys = { punch: 'J', kick: 'K', block: 'S', dodge: 'SPASI', up: 'W' };
+const ctxMG = () => ({ playerDef: playerDef(p), bagDef: BAG, npcDefPick: npcDef(NPCS[0], 1), fx: fxStub, sfx: sfxStub, keys, rng });
+const blank = () => ({ punch: false, kick: false, block: false, up: false, dodge: false });
+
+function play(id, brain, limit = 60 * 60 * 10) {
+  const mg = createMinigame(id, ctxMG());
+  let f = 0;
+  while (!mg.done && f < limit) { const pressed = brain(mg); mg.update({ held: pressed, pressed }); f++; }
+  assert.ok(mg.done, `${id} selesai`);
+  return { mg, sec: f / 60 };
+}
+const idle = () => blank();
+const perfectCombo = (mg) => {
+  const pr = blank();
+  for (const n of mg.notes) if (!n.judged && n.t === mg.frame + 1) pr[n.type] = true;
+  return pr;
+};
+const perfectRefleks = (mg) => { const pr = blank(); if (mg.phase === 'tell' && mg.pt === 9) pr[mg.kind] = true; return pr; };
+const perfectTali = (mg) => {
+  const pr = blank();
+  const step = (Math.PI * 2) / mg.period;
+  const toBottom = (Math.PI * 2 - (mg.theta % (Math.PI * 2))) / step;
+  if (mg.air === 0 && mg.pause <= 0 && Math.abs(toBottom - 13) < 0.5) pr.up = true;
+  return pr;
+};
+const report = {};
+for (const [id, brain] of [['combo', perfectCombo], ['refleks', perfectRefleks], ['tali', perfectTali]]) {
+  const good = play(id, brain, 60 * 60 * 3);
+  const bad = play(id, idle);
+  const xpGood = trainingReward(id, good.mg.score, false).xp, xpBad = trainingReward(id, bad.mg.score, false).xp;
+  report[id] = { 'skor (main bagus)': good.mg.score, 'XP bagus': xpGood, 'skor (diam)': bad.mg.score, 'XP diam': xpBad, 'durasi diam (dtk)': bad.sec.toFixed(0) };
+  assert.ok(good.mg.score > bad.mg.score * 5 + 100, `${id}: main bagus jauh lebih tinggi`);
+}
+console.table(report);
+// Menekan tombol asal-asalan di Combo Kilat tidak menguntungkan
+const spam = play('combo', (mg) => { const pr = blank(); if (mg.frame % 3 === 0) pr.punch = true; return pr; });
+console.log(`Combo Kilat dipencet asal: skor ${spam.mg.score}, berhenti setelah ${spam.sec.toFixed(0)} dtk`);
+assert.ok(spam.mg.score < report.combo['skor (main bagus)'] / 4, 'spam tidak menguntungkan');
+
+// 8) Kecepatan naik level: satu sesi latihan terbaik dengan bonus tidak boleh lebih dari level 2
+const fresh = newProfile({ name: 'baru', style: 'tinju', skin: '#e8a774', build: 'normal' });
+addXp(fresh, trainingReward('combo', 1e9, true).xp);
+console.log(`Satu latihan maksimal (bonus x2) dari level 1 -> level ${fresh.level}`);
+assert.ok(fresh.level <= 2, 'tidak naik level terlalu cepat');
+
+// 9) Papan skor mingguan
+const t0 = Date.UTC(2026, 10, 29, 16, 59); // Minggu 23:59 WIB
+assert.notEqual(weekKey(t0), weekKey(t0 + 2 * 60000), 'minggu berganti Senin 00:00 WIB');
+assert.equal(prevWeekKey(t0 + 2 * 60000), weekKey(t0));
+assert.ok(msToReset(t0) <= 60000 && msToReset(t0) > 0, 'hitung mundur reset');
+const lb = new Leaderboard(); lb.mode = 'local'; lb.uid = 'saya';
+lb.docs.set('lain1', { name: 'A', level: 3, week: weekKey(), best: { combo: 5000 } });
+lb.docs.set('lain2', { name: 'B', level: 5, week: prevWeekKey(), best: { combo: 99999 } });
+let res = await lb.submit('combo', 3000, { name: 'SAYA', level: 2, style: 'tinju', skin: '#fff' });
+assert.deepEqual([res.record, res.rank, res.total], [true, 2, 2], 'skor minggu lalu tidak ikut');
+res = await lb.submit('combo', 1000, { name: 'SAYA', level: 2 });
+assert.equal(res.record, false, 'skor lebih rendah tidak menimpa rekor');
+res = await lb.submit('combo', 8000, { name: 'SAYA', level: 2 });
+assert.equal(res.rank, 1, 'skor tertinggi jadi nomor 1');
+assert.equal(lb.rows('combo', 'previous')[0].name, 'B', 'juara minggu lalu tercatat');
 
 console.log('OK');
