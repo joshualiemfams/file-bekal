@@ -78,6 +78,8 @@ Dua kelas, diatur di `js/tournament.js` (`CLASSES`):
 | Titik impas | 7 peserta | 16 peserta |
 | Sisa (belum biaya QRIS) | 8 peserta Rp15.000 · 10 peserta Rp45.000 · 16 peserta Rp135.000 | 18 peserta Rp40.000 · 32 peserta Rp250.000 |
 
+Pertandingan turnamen lebih panjang dari Ranked biasa: **best of 5 (menang 3 ronde), 90 detik per ronde, darah +30%** (`TOURNAMENT_FORMAT` di `js/engine.js`). Perkiraan durasi turnamen: Kecil (16 slot) sekitar 15–25 menit, Besar (32 slot) sekitar 20–30 menit.
+
 Id turnamen = `<kelas>-<tanggal>`, mis. `kecil-2026-12-01`. API memakai `?class=kecil|besar`; admin memakai `?id=kecil-2026-12-01`.
 
 - Alur: daftar (24 jam sebelum mulai) → bayar → check-in (15 menit terakhir) → bracket otomatis berdasarkan poin rank →

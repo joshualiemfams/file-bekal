@@ -1,7 +1,7 @@
 // MatchRoom: satu pertandingan online. Server yang menjalankan engine (anti-cheat),
 // HP hanya mengirim tombol. Mode Ranked: stats disamakan.
 import { DurableObject } from 'cloudflare:workers';
-import { Match, FPS } from '../../js/engine.js';
+import { Match, FPS, TOURNAMENT_FORMAT } from '../../js/engine.js';
 import { buildFighterDef } from '../../js/progress.js';
 import { encodeSnapshot, unpackInput } from '../../js/netcode.js';
 import { rankDelta, divisionOf } from '../../js/rank.js';
@@ -60,8 +60,11 @@ export class MatchRoom extends DurableObject {
     return this.players.map((p) => ({ ...p.profile, rank: p.rank, division: divisionOf(p.rank).name, verified: p.verified }));
   }
 
+  format() { return this.tournament ? TOURNAMENT_FORMAT : { roundsToWin: 2, roundTime: 60, hpMult: 1 }; }
+
   sendStart(side) {
-    this.send(side, { t: 'start', you: side, players: this.publicPlayers(), mode: 'ranked', roundTime: 60, fps: FPS });
+    const f = this.format();
+    this.send(side, { t: 'start', you: side, players: this.publicPlayers(), mode: this.tournament ? 'tournament' : 'ranked', roundTime: f.roundTime, roundsToWin: f.roundsToWin, hpMult: f.hpMult, fps: FPS });
   }
 
   start() {
@@ -69,7 +72,7 @@ export class MatchRoom extends DurableObject {
     const defs = this.players.map((p) => buildFighterDef({
       name: p.profile.name, style: p.profile.style, stats: {}, look: p.profile.look, build: p.profile.build, level: p.profile.level,
     }));
-    this.match = new Match(defs[0], defs[1]);
+    this.match = new Match(defs[0], defs[1], this.format());
     this.sendStart(0); this.sendStart(1);
     const step = 1000 / FPS;
     let last = Date.now(), acc = 0;

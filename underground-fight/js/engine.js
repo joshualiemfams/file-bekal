@@ -8,6 +8,8 @@ const BUFFER = 6; // frame input buffer
 const ROUND_TIME = 60; // detik
 const ROUNDS_TO_WIN = 2;
 const MAX_ROUNDS = 5;
+// Format pertandingan turnamen berhadiah: lebih panjang supaya skill lebih menentukan
+export const TOURNAMENT_FORMAT = { roundsToWin: 3, roundTime: 90, hpMult: 1.3 };
 export const TAHAN_LIVES = 6; // latihan bertahan berakhir setelah kena 6 kali
 
 export const BUTTONS = ['punch', 'kick', 'special', 'dodge'];
@@ -357,10 +359,14 @@ function autoFace(f, o) {
 // ---------- Match ----------
 export class Match {
   // opts.training: 'samsak' | 'tahan' (latihan 1 sesi, tanpa ronde)
+  // opts.roundTime (detik), opts.roundsToWin, opts.maxRounds, opts.hpMult: format pertandingan (mis. turnamen lebih panjang)
   constructor(defA, defB, opts = {}) {
     this.training = opts.training || null;
     this.roundTime = opts.roundTime || ROUND_TIME;
-    this.fighters = [createFighter(defA, 0), createFighter(defB, 1)];
+    this.roundsToWin = opts.roundsToWin || ROUNDS_TO_WIN;
+    this.maxRounds = opts.maxRounds || Math.max(MAX_ROUNDS, this.roundsToWin * 2 + 1);
+    const hp = opts.hpMult && opts.hpMult !== 1 ? (d) => ({ ...d, hp: Math.round(d.hp * opts.hpMult) }) : (d) => d;
+    this.fighters = [createFighter(hp(defA), 0), createFighter(hp(defB), 1)];
     this.round = 0;
     this.events = [];
     this.result = null; // {winner: 0|1|-1}
@@ -444,7 +450,7 @@ export class Match {
         if (w.state !== 'ko') { setState(w, 'win'); w.vx = 0; }
       }
       if (this.phaseT >= 200) {
-        const done = a.wins >= ROUNDS_TO_WIN || b.wins >= ROUNDS_TO_WIN || this.round >= MAX_ROUNDS;
+        const done = a.wins >= this.roundsToWin || b.wins >= this.roundsToWin || this.round >= this.maxRounds;
         if (done) {
           this.phase = 'matchEnd';
           const winner = a.wins === b.wins ? -1 : a.wins > b.wins ? 0 : 1;

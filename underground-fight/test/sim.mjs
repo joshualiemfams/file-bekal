@@ -245,4 +245,14 @@ assert.equal(BJ.dailyRefill(prof, '2026-11-29'), 880); assert.equal(prof.chips, 
 assert.equal(BJ.dailyRefill(prof, '2026-11-29'), 0, 'isi ulang sekali sehari');
 prof.chips = 5000; assert.equal(BJ.dailyRefill(prof, '2026-11-30'), 0, 'tidak isi ulang bila masih banyak');
 
+// 14) Format turnamen lebih panjang: menang 3 ronde, 90 detik, darah +30%
+const { TOURNAMENT_FORMAT } = await import('../js/engine.js');
+const mtour = new Match(npcDef(NPCS[0], 1, { equal: true }), npcDef(NPCS[1], 1, { equal: true }), TOURNAMENT_FORMAT);
+assert.equal(mtour.fighters[0].hp, 1300); assert.equal(mtour.timer, 90 * 60);
+const fT = run(mtour, [createBot('sedang', rng), createBot('sedang', rng)], 60 * 60 * 20);
+assert.ok(Math.max(mtour.fighters[0].wins, mtour.fighters[1].wins) >= 3 || mtour.round >= mtour.maxRounds, 'butuh 3 kemenangan ronde');
+const mreg = new Match(npcDef(NPCS[0], 1, { equal: true }), npcDef(NPCS[1], 1, { equal: true }));
+const fR = run(mreg, [createBot('sedang', rng), createBot('sedang', rng)]);
+console.log(`Durasi (bot vs bot): biasa ${(fR / 60).toFixed(0)} dtk, turnamen ${(fT / 60).toFixed(0)} dtk (${mtour.round} ronde)`);
+
 console.log('OK');

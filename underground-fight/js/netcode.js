@@ -30,8 +30,10 @@ export function encodeSnapshot(m) {
 
 // Tiruan Match di HP: diisi dari snapshot server, dibaca oleh renderer yang sama dengan mode offline.
 export class RemoteMatch {
-  constructor(defA, defB, roundTime = 60) {
-    this.fighters = [createFighter(defA, 0), createFighter(defB, 1)];
+  constructor(defA, defB, roundTime = 60, { roundsToWin = 2, hpMult = 1 } = {}) {
+    const hp = hpMult !== 1 ? (d) => ({ ...d, hp: Math.round(d.hp * hpMult) }) : (d) => d;
+    this.fighters = [createFighter(hp(defA), 0), createFighter(hp(defB), 1)];
+    this.roundsToWin = roundsToWin;
     this.phase = 'intro'; this.phaseT = 0; this.timer = roundTime * 60; this.round = 1;
     this.roundWinner = null; this.result = null; this.events = []; this.frame = 0;
     this.roundTime = roundTime; this.training = null; this.online = true;

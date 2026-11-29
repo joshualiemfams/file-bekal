@@ -754,7 +754,7 @@ function hudGeom(w) {
 
 export function drawHUD(ctx, match, t, labels, w = 960) {
   const [a, b] = match.fighters;
-  const g = hudGeom(w);
+  const g = { ...hudGeom(w), rtw: match.roundsToWin || 2 };
   bar(ctx, a, 0, t, labels[0], g);
   bar(ctx, b, 1, t, labels[1], g);
   const sec = Math.ceil(match.timer / 60);
@@ -799,11 +799,11 @@ function bar(ctx, f, side, t, label, g) {
   const name = (label || f.def.name) + (f.def.level ? `  LV ${f.def.level}` : '');
   // perkecil nama panjang agar tidak menabrak bintang ronde
   ctx.font = `${g.nameSize}px "Bangers", Impact, sans-serif`;
-  const room = W - 56;
+  const room = W - (g.rtw || 2) * 22 - 14;
   const size = Math.max(10, Math.min(g.nameSize, g.nameSize * room / Math.max(1, ctx.measureText(name).width)));
   comicText(ctx, name, nx, y + H + g.nameSize * 0.85, size, '#ffffff', side === 0 ? 'left' : 'right');
   // ronde menang
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < (g.rtw || 2); i++) {
     const cx = side === 0 ? x + W - 16 - i * 22 : x + 16 + i * 22;
     ctx.fillStyle = i < f.wins ? '#ffd23f' : '#3a2a55';
     star(ctx, cx, y + H + g.nameSize * 0.8, g.nameSize * 0.45, ctx.fillStyle);

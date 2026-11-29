@@ -575,7 +575,7 @@ function connectMatch() {
     } else if (m.t === 'start') {
       if (game.match?.online && online.state === 'playing') return; // menyambung ulang
       const defs = m.players.map((p) => buildFighterDef({ name: p.name, style: p.style, stats: {}, look: p.look, build: p.build, level: p.level }));
-      game.match = new RemoteMatch(defs[0], defs[1], m.roundTime);
+      game.match = new RemoteMatch(defs[0], defs[1], m.roundTime, { roundsToWin: m.roundsToWin || 2, hpMult: m.hpMult || 1 });
       game.mySide = m.you; game.online = true; game.bot = null;
       game.fx = new FX(); game.paused = false; game.endT = 0; game.fightT = -1; game.combo = [null, null];
       online.state = 'playing'; online.opponent = m.players[1 - m.you];
@@ -699,7 +699,7 @@ function tnEnterMatch(m, cls) {
   $('vsOp').textContent = m.opponent?.name || '-';
   $('vsOpInfo').textContent = m.opponent?.rank ? divisionOf(m.opponent.rank).name : '';
   $('searchInfo').textContent = 'Masuk arena...';
-  $('searchNote').textContent = `${cname} · stats disamakan · best of 3`;
+  $('searchNote').textContent = `${cname} · best of 5 · 90 detik/ronde · stats disamakan`;
   $('searchCancel').hidden = true;
   setScene('search');
   setTimeout(connectMatch, 1800);
@@ -717,7 +717,7 @@ function tnRulesFor(c) {
     `${c.when}. HTM ${rupiah(c.fee)}, slot ${c.slots} orang. Hadiah tetap: juara 1 ${rupiah(p1)}, juara 2 ${rupiah(p2)}, juara 3 ${rupiah(p3)}.`,
     `Minimal ${c.minPlayers} peserta. Kalau kurang, turnamen dibatalkan dan HTM dikembalikan penuh.`,
     'Pendaftaran dibuka 24 jam sebelum mulai. Check-in wajib di 15 menit terakhir; yang tidak check-in tidak ikut bracket dan HTM tidak dikembalikan.',
-    'Sistem gugur, best of 3 ronde, ada perebutan juara 3. Stats semua peserta disamakan. Unggulan berdasarkan poin rank; bila peserta tidak genap, unggulan teratas langsung ke babak berikutnya (bye).',
+    'Sistem gugur, ada perebutan juara 3. Tiap pertandingan best of 5 (menang 3 ronde), 90 detik per ronde, darah +30%: lebih panjang dari pertandingan biasa supaya skill yang menentukan. Stats semua peserta disamakan. Unggulan berdasarkan poin rank; bila peserta tidak genap, unggulan teratas langsung ke babak berikutnya (bye).',
     'Tidak masuk arena dalam 2 menit saat dipanggil = kalah WO. Koneksi putus lebih dari 10 detik = kalah.',
     'Peserta menyatakan berusia 18 tahun ke atas saat mendaftar. Tidak perlu upload KTP.',
     'Hadiah dikirim ke e-wallet atau rekening pemenang dalam 1x24 jam setelah data pencairan diisi. Nama pemilik akun dicocokkan otomatis. Pajak hadiah ditanggung penyelenggara: pemenang menerima hadiah utuh.',
@@ -1195,7 +1195,8 @@ function renderFightScreen(L) {
   });
   const big = L.portrait ? 0.7 : 1;
   if (m.phase === 'intro') {
-    const finalR = a.wins === 1 && b.wins === 1;
+    const need = (m.roundsToWin || 2) - 1;
+    const finalR = a.wins === need && b.wins === need;
     if (m.phaseT < 45) banner(finalR ? 'RONDE PENENTUAN' : `RONDE ${m.round}`, m.phaseT / 45, '#ffd23f', 90 * big, L);
     else banner('SIAP...', (m.phaseT - 45) / 25, '#ffffff', 90 * big, L);
   }
