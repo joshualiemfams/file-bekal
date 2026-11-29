@@ -166,7 +166,7 @@ export function fightReward(tier, won, draw, roundsWon) {
 export const TRAINING_BONUS_PER_DAY = 3;
 
 // score = skor minigame. Skala per minigame supaya permainan bagus memberi XP setara.
-const TRAIN_SCALE = { combo: 150, refleks: 25, tali: 8 };
+const TRAIN_SCALE = { combo: 150, refleks: 35, tali: 4.4 };
 export const TRAINING_XP_CAP = 120;
 export function trainingReward(kind, score, bonus) {
   const base = 15 + score / (TRAIN_SCALE[kind] || 50);

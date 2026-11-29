@@ -8,9 +8,9 @@ const FLOOR = STAGE.floor;
 const INK = '#1a1026';
 
 export const MINIGAMES = [
-  { id: 'combo', name: 'Combo Kilat', desc: 'Tekan tombol yang tepat saat ikon masuk lingkaran. Makin pas, makin besar skornya. Salah tekan bikin semangat turun.' },
-  { id: 'refleks', name: 'Refleks Tangkis', desc: 'Lawan menyerang tiba-tiba: tahan, hindar, atau lompat sesuai aba-aba. Awas tipuan. 75 detik, 3 nyawa.' },
-  { id: 'tali', name: 'Lompat Tali', desc: 'Lompat tepat saat tali lewat bawah. Tali makin cepat dan temponya berubah-ubah. 90 detik, 3 nyawa.' },
+  { id: 'combo', name: 'Combo Kilat', desc: 'Tekan tombol yang tepat saat ikon masuk lingkaran. Makin pas, makin besar skornya. Salah tekan bikin semangat turun. 30 detik.' },
+  { id: 'refleks', name: 'Refleks Tangkis', desc: 'Lawan menyerang tiba-tiba: tahan, hindar, atau lompat sesuai aba-aba. Awas tipuan. 30 detik, 3 nyawa.' },
+  { id: 'tali', name: 'Lompat Tali', desc: 'Lompat tepat saat tali lewat bawah. Tali makin cepat dan temponya berubah-ubah. 30 detik, 3 nyawa.' },
 ];
 
 export function createMinigame(id, ctx) {
@@ -68,7 +68,7 @@ class ComboKilat {
     this.me = createFighter(playerDef, 0); this.me.x = 400; this.me.y = FLOOR; this.me.facing = 1;
     this.bag = createFighter(bagDef, 1); this.bag.x = 520; this.bag.y = FLOOR;
     this.frame = -90; // hitung mundur
-    this.duration = 45 * 60;
+    this.duration = 30 * 60;
     this.notes = [];
     this.nextBeat = 30;
     this.score = 0; this.combo = 0; this.maxCombo = 0; this.spirit = 100;
@@ -214,11 +214,11 @@ class RefleksTangkis {
     this.done = false; this.endReason = '';
     this.window = 44;
     this.jumpT = 0;
-    this.timeLeft = 75 * 60;
+    this.timeLeft = 30 * 60;
     this.focusX = 485;
   }
   setPhase(p, len) { this.phase = p; this.pt = 0; this.len = len; }
-  nextWait() { this.setPhase('wait', 30 + Math.floor(this.rng() * 70)); pose(this.op, 'idle'); }
+  nextWait() { this.setPhase('wait', 20 + Math.floor(this.rng() * 45)); pose(this.op, 'idle'); }
 
   fail(text) {
     this.lives--; this.streak = 0;
@@ -252,7 +252,7 @@ class RefleksTangkis {
       case 'pre':
         if (any) { this.fail('KEPANCING!'); return; }
         if (this.pt >= this.len) {
-          if (this.rng() < 0.2 && this.success >= 3) {
+          if (this.rng() < 0.2 && this.success >= 2) {
             this.fx.pop('TIPUAN!', this.op.x, FLOOR - 220, '#a23bff', 34);
             this.feintsDodged++;
             this.nextWait();
@@ -275,7 +275,7 @@ class RefleksTangkis {
           this.reactSum += this.pt;
           const pts = Math.round((100 + 100 * remain) * Math.min(2, 1 + this.streak * 0.1));
           this.score += pts;
-          this.window = Math.max(16, Math.round(44 - this.success * 1.2));
+          this.window = Math.max(16, Math.round(44 - this.success * 2.2));
           if (pressed === 'block') { pose(this.me, 'block'); this.fx.block(this.me.x + 40, FLOOR - 140); this.sfx.block(); }
           else if (pressed === 'dodge') { pose(this.me, 'dodge'); this.me.invuln = 20; this.fx.dust(this.me.x, FLOOR); this.sfx.whoosh(); }
           else { pose(this.me, 'jump'); this.jumpT = 30; this.sfx.whoosh(); }
@@ -342,12 +342,12 @@ class LompatTali {
     this.fx = fx; this.sfx = sfx; this.rng = rng;
     this.me = createFighter(playerDef, 0); this.me.x = 480; this.me.y = FLOOR; this.me.facing = 1;
     this.theta = Math.PI; // mulai di atas
-    this.period = 84; // frame per putaran
+    this.period = 72; // frame per putaran
     this.lives = 3; this.score = 0; this.combo = 0; this.maxCombo = 0; this.jumps = 0; this.perfect = 0;
     this.air = 0; this.pause = 90; this.done = false; this.endReason = '';
     this.left = 250; this.right = 710; this.pivotY = 330; this.R = 140;
     this.tempoT = 0;
-    this.timeLeft = 90 * 60;
+    this.timeLeft = 30 * 60;
     this.focusX = 480;
   }
 
@@ -366,8 +366,8 @@ class LompatTali {
 
     // tempo: makin cepat, kadang berubah mendadak
     this.tempoT++;
-    const base = Math.max(34, 84 - this.jumps * 1.1);
-    if (this.tempoT > 240 && this.rng() < 0.01) { this.surge = 90; this.tempoT = 0; }
+    const base = Math.max(34, 72 - this.jumps * 2);
+    if (this.tempoT > 150 && this.rng() < 0.015) { this.surge = 75; this.tempoT = 0; }
     if (this.surge > 0) this.surge--;
     this.period = this.surge > 0 ? base * 0.7 : base;
 

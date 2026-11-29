@@ -24,9 +24,9 @@ npm test
 
 1. **Buat jagoan**: nama, gaya bertarung (Tinju / Silat / Jalanan), warna kulit, dan postur. Semua mulai dengan tampilan polos (kaos putih, celana abu, sandal jepit) dan stats yang sama.
 2. **Latihan lewat minigame** untuk mendapat XP dan koin. Tiga sesi pertama setiap hari dapat XP x2.
-   - *Combo Kilat* (45 detik): tekan pukul/tendang/tahan tepat saat ikon masuk lingkaran.
-   - *Refleks Tangkis* (75 detik, 3 nyawa): tahan, hindar, atau lompat sesuai aba-aba; ada tipuan.
-   - *Lompat Tali* (90 detik, 3 nyawa): lompat saat tali lewat bawah; tempo makin cepat.
+   - *Combo Kilat* (30 detik): tekan pukul/tendang/tahan tepat saat ikon masuk lingkaran.
+   - *Refleks Tangkis* (30 detik, 3 nyawa): tahan, hindar, atau lompat sesuai aba-aba; ada tipuan.
+   - *Lompat Tali* (30 detik, 3 nyawa): lompat saat tali lewat bawah; tempo makin cepat.
    - Skor terbaik masuk **papan skor mingguan** per minigame (reset Senin 00.00 WIB, juara minggu lalu tetap tercatat).
 3. **Tarung** melawan NPC (Bang Jago, Mbak Kilat, Raja Kos). Level lawan mengikuti levelmu: Mudah (-3), Sedang (sama), Sulit (+5).
 4. **Naik level (maksimal 100)**: setiap level dapat 2 poin stats dan bonus koin. Beberapa level memberi kosmetik hadiah.
