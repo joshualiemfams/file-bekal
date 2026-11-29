@@ -279,3 +279,5 @@ input,select{min-height:42px}
 .login-brand{flex-direction:column;align-items:flex-start;gap:8px}.login-brand b,.login-brand small{display:block}.login-brand small{margin-top:3px}
 .login-logo{width:210px;height:88px;object-position:left center}
 @media(max-width:760px){.login-logo{width:190px;height:80px}}
+
+.bp-paid-list>div{align-items:center;flex-wrap:wrap}.bp-paid-list>div>span{flex:1;min-width:140px}.bp-paid-list .outline-button{padding:7px 12px;font-size:12px}

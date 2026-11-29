@@ -264,3 +264,5 @@ input,select{min-height:42px}
     overflow: visible;
   }
 }
+
+.bp-paid-list>div{align-items:center;flex-wrap:wrap}.bp-paid-list>div>span{flex:1;min-width:140px}.bp-paid-list .outline-button{padding:7px 12px;font-size:12px}
