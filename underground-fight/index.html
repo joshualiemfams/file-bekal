@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#12062b">
+  <title>Underground Fight Night</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="game" aria-label="Arena Underground Fight Night"></canvas>
+  </main>
+
+  <div id="topbar">
+    <button id="pauseBtn" aria-label="Jeda">⏸</button>
+    <button id="muteBtn" aria-label="Suara">🔊</button>
+  </div>
+
+  <div id="touch" aria-hidden="true">
+    <div class="pad">
+      <button data-act="up" class="up">▲</button>
+      <button data-act="left" class="left">◀</button>
+      <button data-act="right" class="right">▶</button>
+      <button data-act="block" class="down">TAHAN</button>
+    </div>
+    <div class="actions">
+      <button data-act="special" class="special">JURUS</button>
+      <button data-act="kick" class="kick">TENDANG</button>
+      <button data-act="punch" class="punch">PUKUL</button>
+      <button data-act="dodge" class="dodge">HINDAR</button>
+    </div>
+  </div>
+
+  <div id="rotate">
+    <div>📱↻</div>
+    <p>Putar HP ke mode <b>landscape</b> untuk bertarung</p>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
