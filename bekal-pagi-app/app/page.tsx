@@ -31,6 +31,19 @@ const initialMembers = [
 ];
 const initialReturns: {id:number;date:string;member:string;product:string;branch:Branch;qty:number}[] = [];
 
+// Supabase/PostgREST membatasi jumlah baris per permintaan (default 1000).
+// Ambil data bertahap sampai habis agar riwayat terbaru tidak terpotong.
+async function fetchAllRows(build:()=>any):Promise<{data:any[]|null;error:any}>{
+  const all:any[]=[];let from=0;
+  for(;;){
+    const {data,error}=await build().range(from,from+999);
+    if(error)return {data:null,error};
+    if(!data||data.length===0)break;
+    all.push(...data);from+=data.length;
+  }
+  return {data:all,error:null};
+}
+
 export default function Dashboard() {
   const router = useRouter();
   const [role,setRole] = useState<Role>('Owner');
@@ -95,11 +108,11 @@ export default function Dashboard() {
         supabase!.from('members').select('id,name,active').eq('active',true).order('name'),
         supabase!.from('menus').select('id,member_id,name,active').eq('active',true).order('name'),
         supabase!.from('branches').select('id,name').eq('active',true),
-        supabase!.from('daily_item_entries').select('id,business_date,member_id,menu_id,branch_id,channel,quantity'),
-        supabase!.from('daily_member_deliveries').select('id,business_date,member_id,branch_id,quantity'),
-        supabase!.from('daily_member_online_orders').select('id,business_date,member_id,quantity'),
-        supabase!.from('daily_returns').select('id,business_date,member_id,menu_id,branch_id,quantity'),
-        supabase!.from('member_daily_decisions').select('business_date,member_id,decision'),
+        fetchAllRows(()=>supabase!.from('daily_item_entries').select('id,business_date,member_id,menu_id,branch_id,channel,quantity').order('id')),
+        fetchAllRows(()=>supabase!.from('daily_member_deliveries').select('id,business_date,member_id,branch_id,quantity').order('id')),
+        fetchAllRows(()=>supabase!.from('daily_member_online_orders').select('id,business_date,member_id,quantity').order('id')),
+        fetchAllRows(()=>supabase!.from('daily_returns').select('id,business_date,member_id,menu_id,branch_id,quantity').order('id')),
+        fetchAllRows(()=>supabase!.from('member_daily_decisions').select('business_date,member_id,decision').order('business_date').order('member_id')),
         supabase!.rpc('get_app_settings_for_role'),
         supabase!.rpc('get_member_tariffs'),
         roleName==='Owner' ? supabase!.from('profiles').select('user_id,full_name,email').eq('role','member').is('member_id',null).order('full_name') : Promise.resolve({data:[],error:null})
@@ -129,9 +142,7 @@ export default function Dashboard() {
       setReturns((returnR.data||[]).map((x:any,i:number)=>({id:i+1,date:String(x.business_date).slice(0,10),member:memberNames[x.member_id],product:menuNames[x.menu_id],branch:branchNames[x.branch_id],qty:Number(x.quantity)})).filter((x:any)=>x.member&&x.product&&x.branch));
       setMemberDecisions(Object.fromEntries((decisionR.data||[]).map((x:any)=>[`${String(x.business_date).slice(0,10)}:${memberNames[x.member_id]}`,x.decision==='sedekahkan'?'Sedekahkan':'Ambil Nanti'])));
       const settingRow=Array.isArray(settingR.data)?settingR.data[0]:settingR.data;if(settingRow&&settingRow.regular_rate!==null){setUnitRate(String(settingRow.regular_rate));setBonusRate(String(settingRow.bonus_rate));setBonusEvery(String(settingRow.bonus_every));}
-      let payQuery=supabase!.from('member_payments').select('member_id,business_date,amount,paid_at');
-      if(roleName==='Admin')payQuery=payQuery.eq('business_date',getLocalDateKey());
-      const payR=await payQuery;
+      const payR=await fetchAllRows(()=>{let q=supabase!.from('member_payments').select('member_id,business_date,amount,paid_at');if(roleName==='Admin')q=q.eq('business_date',getLocalDateKey());return q.order('business_date').order('member_id');});
       if(payR.error){setPaymentReady(false);setNotice('Fitur pembayaran belum aktif. Jalankan supabase/payment-and-edit-migration.sql dahulu: '+payR.error.message);}
       else {setPayments((payR.data||[]).map((x:any)=>({...x,amount:Number(x.amount)})));setPaymentReady(true);}
       setAuthReady(true);
@@ -205,9 +216,7 @@ export default function Dashboard() {
   const outstandingTotal=outstanding.reduce((a,x)=>a+x.amount,0);
   const paidTodayMember=paidKeys.has(`${dbMemberIds[member]}:${todayKey}`);
   async function refreshPayments(){
-    let query=supabase!.from('member_payments').select('member_id,business_date,amount,paid_at');
-    if(role==='Admin')query=query.eq('business_date',getLocalDateKey());
-    const {data,error}=await query;
+    const {data,error}=await fetchAllRows(()=>{let q=supabase!.from('member_payments').select('member_id,business_date,amount,paid_at');if(role==='Admin')q=q.eq('business_date',getLocalDateKey());return q.order('business_date').order('member_id');});
     if(error){setNotice('Gagal memuat pembayaran: '+error.message);return;}
     setPayments((data||[]).map((x:any)=>({...x,amount:Number(x.amount)})));
   }
@@ -238,7 +247,7 @@ export default function Dashboard() {
     const {error}=await supabase!.rpc('correct_member_transaction',{p_table:row.kind,p_id:row.id,p_quantity:row.quantity});
     if(error)setNotice('Gagal mengoreksi: '+error.message);
     else {
-      const [a,b]=await Promise.all([supabase!.from('daily_item_entries').select('business_date,member_id,menu_id,branch_id,channel,quantity'),supabase!.from('daily_returns').select('id,business_date,member_id,menu_id,branch_id,quantity')]);
+      const [a,b]=await Promise.all([fetchAllRows(()=>supabase!.from('daily_item_entries').select('id,business_date,member_id,menu_id,branch_id,channel,quantity').order('id')),fetchAllRows(()=>supabase!.from('daily_returns').select('id,business_date,member_id,menu_id,branch_id,quantity').order('id'))]);
       if(a.error||b.error)setNotice('Perubahan tersimpan, tetapi gagal memuat ulang rekap. Segarkan halaman.');
       else {
         const names=Object.fromEntries(Object.entries(dbMemberIds).map(([n,id])=>[id,n]));
@@ -359,8 +368,8 @@ export default function Dashboard() {
   ]);
   if(branchInsert.error||onlineInsert.error){setNotice('Gagal menyimpan bawaan: '+(branchInsert.error||onlineInsert.error)?.message);return;}
   const [deliveryData,onlineData]=await Promise.all([
-    supabase!.from('daily_member_deliveries').select('business_date,member_id,branch_id,quantity'),
-    supabase!.from('daily_member_online_orders').select('business_date,member_id,quantity')
+    fetchAllRows(()=>supabase!.from('daily_member_deliveries').select('id,business_date,member_id,branch_id,quantity').order('id')),
+    fetchAllRows(()=>supabase!.from('daily_member_online_orders').select('id,business_date,member_id,quantity').order('id'))
   ]);
   if(deliveryData.error||onlineData.error){setNotice('Bawaan tersimpan tetapi gagal memuat ulang: '+(deliveryData.error||onlineData.error)?.message);return;}
   const names=Object.fromEntries(Object.entries(dbMemberIds).map(([n,id])=>[id,n]));
