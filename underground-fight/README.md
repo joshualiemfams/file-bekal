@@ -23,9 +23,11 @@ npm test
 ## Alur pemain
 
 1. **Buat jagoan**: nama, gaya bertarung (Tinju / Silat / Jalanan), warna kulit, dan postur. Semua mulai dengan tampilan polos (kaos putih, celana abu, sandal jepit) dan stats yang sama.
-2. **Latihan di sasana** untuk mendapat XP dan koin. Tiga sesi pertama setiap hari dapat XP x2.
-   - *Pukul Samsak*: 30 detik, XP dari total damage.
-   - *Tahan Serangan*: 30 detik diserang terus, XP dari jumlah serangan yang ditahan. Gagal kalau kena 6 kali.
+2. **Latihan lewat minigame** untuk mendapat XP dan koin. Tiga sesi pertama setiap hari dapat XP x2.
+   - *Combo Kilat* (45 detik): tekan pukul/tendang/tahan tepat saat ikon masuk lingkaran.
+   - *Refleks Tangkis* (75 detik, 3 nyawa): tahan, hindar, atau lompat sesuai aba-aba; ada tipuan.
+   - *Lompat Tali* (90 detik, 3 nyawa): lompat saat tali lewat bawah; tempo makin cepat.
+   - Skor terbaik masuk **papan skor mingguan** per minigame (reset Senin 00.00 WIB, juara minggu lalu tetap tercatat).
 3. **Tarung** melawan NPC (Bang Jago, Mbak Kilat, Raja Kos). Level lawan mengikuti levelmu: Mudah (-3), Sedang (sama), Sulit (+5).
 4. **Naik level (maksimal 100)**: setiap level dapat 2 poin stats dan bonus koin. Beberapa level memberi kosmetik hadiah.
 5. **Bagi poin stats**: Tenaga, Darah, Kecepatan, Jurus. Maksimal 60 poin per stats, jadi pemain harus memilih fokus. Poin bisa diatur ulang dengan 300 koin.
@@ -38,7 +40,7 @@ npm test
 | Silat | Tendangan panjang | **Tendangan Kilat**: tendangan terbang melesat jauh |
 | Jalanan | Lambat tapi berat | **Tabrakan Kos**: seruduk bahu, kebal terpental (armor) |
 
-Angka keseimbangan (dari `npm test`): level 10 tercapai sekitar 13 kemenangan, level 100 sekitar 4.600 kemenangan tingkat sedang (ditambah latihan dan misi).
+Angka keseimbangan (dari `npm test`): satu sesi latihan tidak cukup untuk naik level; level 10 sekitar 38 kemenangan; level 100 kira-kira setahun bermain rutin.
 
 Catatan keadilan: di turnamen berhadiah nanti, stats semua peserta disamakan supaya hasil ditentukan skill.
 
@@ -57,9 +59,7 @@ Catatan keadilan: di turnamen berhadiah nanti, stats semua peserta disamakan sup
 | Hindar (dash, sebentar kebal) | Spasi |
 | Jeda | Esc / P |
 
-**VS Teman (1 keyboard)**: P1 memakai WASD + F/G/H + Shift kiri, P2 memakai panah + `,` `.` `/` + Shift kanan.
-
-**HP**: tombol sentuh muncul otomatis. Mainkan dalam mode landscape.
+**HP (prioritas: portrait)**: arena di atas, panel tombol di bawah (◀ ▶ ▲ TAHAN, PUKUL, TENDANG, JURUS, HINDAR). Kamera mengikuti petarung dan zoom out saat mereka berjauhan. Landscape tetap didukung.
 
 ## Mekanik
 
@@ -80,7 +80,9 @@ js/ai.js        Bot lawan (3 level), hanya membaca state seperti pemain
 js/render.js    Gambar kartun: petarung, arena, efek, HUD
 js/input.js     Keyboard + kontrol sentuh
 js/audio.js     Efek suara sintetis (WebAudio)
-js/main.js      Markas (menu), tarung, latihan, layar hadiah
+js/main.js      Markas (menu), tarung, minigame, kamera & tata letak portrait
+js/minigames.js Tiga minigame latihan
+js/leaderboard.js Papan skor mingguan (penyimpanan bersama di claude.ai, lokal di tempat lain)
 server.js       Server statis kecil (calon server multiplayer)
 test/sim.mjs    Tes engine, latihan, dan progres
 ```

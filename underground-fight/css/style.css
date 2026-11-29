@@ -47,14 +47,6 @@ html, body {
 .actions .special { right: 78px; bottom: 98px; background: #a23bff; }
 .actions .dodge { right: 150px; bottom: 54px; width: 58px; height: 58px; font-size: 12px; background: #2fd37a; }
 
-#rotate { display: none; }
-@media (orientation: portrait) and (pointer: coarse) {
-  #rotate {
-    display: flex; position: fixed; inset: 0; z-index: 10; flex-direction: column; align-items: center; justify-content: center;
-    background: var(--bg); text-align: center; padding: 16px; font-size: 18px;
-  }
-  #rotate div { font-size: 64px; }
-}
 
 /* ---------- Layar menu (Markas, buat petarung, hasil) ---------- */
 :root {
@@ -217,7 +209,9 @@ input#nameInput {
 }
 @media (max-width: 480px) {
   .hub-body, .create-grid { grid-template-columns: 1fr; }
-  .hub-left { display: flex; gap: 10px; align-items: center; text-align: left; }
+  .hub-left { display: grid; grid-template-columns: 120px 1fr; grid-template-rows: auto 1fr; column-gap: 12px; align-items: start; text-align: left; }
+  .hub-left .preview { grid-row: 1 / span 2; max-width: 120px; }
+  .hub-left .record { margin-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .xp-bar i { transition: none; } }
 
@@ -243,3 +237,32 @@ h2.sub { font-size: 20px; margin-top: 14px; }
 .champs li { display: flex; justify-content: space-between; gap: 10px; background: var(--panel-2); border-radius: 10px; padding: 6px 10px; }
 .champs li b { color: var(--yellow); }
 .record-badge { background: var(--pink); color: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 6px 12px; font-weight: 800; margin-bottom: 8px; }
+
+/* ---------- HP portrait (prioritas) ---------- */
+body.portrait[data-scene="fight"] #stage,
+body.portrait[data-scene="minigame"] #stage { place-items: start center; }
+body.portrait #game { border-radius: 0; box-shadow: none; }
+body.portrait #touch.show {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  top: var(--canvas-h); bottom: 0; left: 0; right: 0;
+  padding: 48px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: linear-gradient(#24104a, #12062b); border-top: 4px solid var(--ink);
+  pointer-events: auto;
+}
+body.portrait #touch button { position: static; opacity: 1; width: 100%; height: 100%; font-size: clamp(12px, 3.6vw, 16px); }
+body.portrait .pad {
+  position: static; --pb: min(15vw, 64px);
+  display: grid; grid-template-columns: repeat(3, var(--pb)); grid-template-rows: repeat(3, var(--pb)); width: auto; height: auto;
+}
+body.portrait .pad .up { grid-area: 1 / 2; }
+body.portrait .pad .left { grid-area: 2 / 1; }
+body.portrait .pad .right { grid-area: 2 / 3; }
+body.portrait .pad .down { grid-area: 3 / 2; font-size: clamp(10px, 2.8vw, 13px) !important; }
+body.portrait .actions {
+  position: static; --ab: min(21vw, 86px);
+  display: grid; grid-template-columns: repeat(2, var(--ab)); grid-template-rows: repeat(2, var(--ab)); gap: 8px; width: auto; height: auto;
+}
+body.portrait .actions .special { grid-area: 1 / 1; }
+body.portrait .actions .punch { grid-area: 1 / 2; }
+body.portrait .actions .dodge { grid-area: 2 / 1; }
+body.portrait .actions .kick { grid-area: 2 / 2; }

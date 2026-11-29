@@ -34,9 +34,13 @@ function bar(ctx, x, y, w, h, pct, color) {
   if (pct > 0) { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x + 2, y + 2, Math.max(h - 4, (w - 4) * Math.min(1, pct)), h - 4, (h - 4) / 2); ctx.fill(); }
 }
 
-function timer(ctx, frames) {
+function timer(ctx, frames, L) {
   const sec = Math.max(0, Math.ceil(frames / 60));
-  comicText(ctx, String(sec), 480, 44, 40, sec <= 5 ? '#ff3b3b' : '#ffffff');
+  comicText(ctx, String(sec), L.w / 2, L.portrait ? 92 : 44, 40, sec <= 5 ? '#ff3b3b' : '#ffffff');
+}
+
+function score(ctx, v, L) {
+  comicText(ctx, `SKOR ${v.toLocaleString('id-ID')}`, 20, 38, L.portrait ? 28 : 34, '#ffd23f', 'left');
 }
 
 function hearts(ctx, x, y, lives, max) {
@@ -71,6 +75,7 @@ class ComboKilat {
     this.counts = { perfect: 0, good: 0, miss: 0 };
     this.poseT = 0; this.done = false; this.endReason = '';
     this.targetX = 190; this.laneY = 160;
+    this.focusX = 410; this.view = { l: 0, r: STAGE.w };
   }
   get progress() { return Math.max(0, this.frame) / this.duration; }
   mult() { return Math.min(4, 1 + Math.floor(this.combo / 10) * 0.5); }
@@ -151,9 +156,10 @@ class ComboKilat {
     drawFighter(ctx, this.bag, null, t);
     drawFighter(ctx, this.me, null, t);
     // jalur
-    ctx.fillStyle = 'rgba(18,6,43,0.75)'; ctx.fillRect(0, this.laneY - 44, STAGE.w, 88);
+    const { l, r } = this.view;
+    ctx.fillStyle = 'rgba(18,6,43,0.75)'; ctx.fillRect(l, this.laneY - 44, r - l, 88);
     ctx.strokeStyle = '#ff3fa4'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(0, this.laneY - 44); ctx.lineTo(STAGE.w, this.laneY - 44); ctx.moveTo(0, this.laneY + 44); ctx.lineTo(STAGE.w, this.laneY + 44); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(l, this.laneY - 44); ctx.lineTo(r, this.laneY - 44); ctx.moveTo(l, this.laneY + 44); ctx.lineTo(r, this.laneY + 44); ctx.stroke();
     // target
     const pulse = 1 + Math.max(0, Math.sin(t * 0.3)) * 0.04;
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
@@ -163,8 +169,8 @@ class ComboKilat {
     // not
     for (const n of this.notes) {
       if (n.judged) continue;
-      const x = this.targetX + ((n.t - this.frame) / n.travel) * (STAGE.w - this.targetX + 40);
-      if (x > STAGE.w + 40) continue;
+      const x = this.targetX + ((n.t - this.frame) / n.travel) * (r - this.targetX + 40);
+      if (x > r + 40) continue;
       const N = NOTE[n.type];
       ctx.fillStyle = N.color; ctx.strokeStyle = INK; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(x, this.laneY, 28, 0, 7); ctx.fill(); ctx.stroke();
@@ -172,14 +178,16 @@ class ComboKilat {
       ctx.font = '800 11px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
       ctx.fillText(N.label, x, this.laneY + 40);
     }
-    // HUD
-    comicText(ctx, `SKOR ${this.score.toLocaleString('id-ID')}`, 24, 40, 34, '#ffd23f', 'left');
-    comicText(ctx, `x${this.mult()}`, 24, 76, 24, '#7aff5a', 'left');
-    if (this.combo >= 3) comicText(ctx, `${this.combo} COMBO`, 680, 320, 40 + Math.min(20, this.combo), '#ff3fa4');
-    comicText(ctx, 'SEMANGAT', 936, 30, 18, '#ffffff', 'right');
-    bar(ctx, 736, 44, 200, 16, this.spirit / 100, this.spirit < 30 ? '#ff3b3b' : '#7aff5a');
-    timer(ctx, this.duration - Math.max(0, this.frame));
-    if (this.frame < 0) comicText(ctx, this.frame < -30 ? 'SIAP...' : 'MULAI!', 480, 330, 80, '#ffd23f');
+    if (this.combo >= 3) comicText(ctx, `${this.combo} COMBO`, this.bag.x + 20, FLOOR - 228, 28 + Math.min(14, this.combo), '#ff3fa4');
+    if (this.frame < 0) comicText(ctx, this.frame < -30 ? 'SIAP...' : 'MULAI!', this.focusX, 330, 80, '#ffd23f');
+  }
+
+  hud(ctx, t, L) {
+    score(ctx, this.score, L);
+    comicText(ctx, `x${this.mult()}`, 20, 78, 24, '#7aff5a', 'left');
+    comicText(ctx, 'SEMANGAT', L.w - 20, 28, 16, '#ffffff', 'right');
+    bar(ctx, L.w - 20 - (L.portrait ? 170 : 200), 40, L.portrait ? 170 : 200, 16, this.spirit / 100, this.spirit < 30 ? '#ff3b3b' : '#7aff5a');
+    timer(ctx, this.duration - Math.max(0, this.frame), L);
   }
 
   summary() {
@@ -207,6 +215,7 @@ class RefleksTangkis {
     this.window = 44;
     this.jumpT = 0;
     this.timeLeft = 75 * 60;
+    this.focusX = 485;
   }
   setPhase(p, len) { this.phase = p; this.pt = 0; this.len = len; }
   nextWait() { this.setPhase('wait', 30 + Math.floor(this.rng() * 70)); pose(this.op, 'idle'); }
@@ -304,15 +313,18 @@ class RefleksTangkis {
       ctx.strokeStyle = A.color; ctx.lineWidth = 8;
       ctx.beginPath(); ctx.arc(cx, cy, 48, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
       comicText(ctx, A.text, cx, cy - 6, 28, A.color);
-      comicText(ctx, this.keys[this.kind], cx, cy + 22, 20, '#ffffff');
+      comicText(ctx, this.keys[this.kind + 'Long'] || this.keys[this.kind], cx, cy + 22, 20, '#ffffff');
     }
-    comicText(ctx, `SKOR ${this.score.toLocaleString('id-ID')}`, 24, 40, 34, '#ffd23f', 'left');
-    hearts(ctx, 36, 82, this.lives, 3);
-    if (this.streak >= 2) comicText(ctx, `${this.streak} BERUNTUN`, 936, 40, 30, '#ff3fa4', 'right');
-    timer(ctx, this.timeLeft);
-    comicText(ctx, `Waktu reaksi: ${Math.round((this.window / 60) * 1000)} ms`, 936, 76, 18, '#c9b8ff', 'right');
-    if (this.phase === 'count') comicText(ctx, this.pt < -30 ? 'SIAP...' : 'AWAS!', 480, 300, 80, '#ffd23f');
-    if (this.phase === 'wait' && this.success === 0 && this.pt < 60) comicText(ctx, 'Jangan tekan sebelum ada aba-aba!', 480, 120, 24, '#ffffff');
+    if (this.phase === 'count') comicText(ctx, this.pt < -30 ? 'SIAP...' : 'AWAS!', this.focusX, 300, 80, '#ffd23f');
+  }
+
+  hud(ctx, t, L) {
+    score(ctx, this.score, L);
+    hearts(ctx, 32, 80, this.lives, 3);
+    if (this.streak >= 2) comicText(ctx, `${this.streak} BERUNTUN`, L.w - 20, 36, L.portrait ? 24 : 30, '#ff3fa4', 'right');
+    comicText(ctx, `Batas reaksi ${Math.round((this.window / 60) * 1000)} ms`, L.w - 20, 78, 16, '#c9b8ff', 'right');
+    timer(ctx, this.timeLeft, L);
+    if ((this.phase === 'wait' || this.phase === 'count') && this.success === 0) comicText(ctx, 'Jangan tekan sebelum ada aba-aba!', L.w / 2, L.h - 26, 22, '#ffffff');
   }
 
   summary() {
@@ -336,6 +348,7 @@ class LompatTali {
     this.left = 250; this.right = 710; this.pivotY = 330; this.R = 140;
     this.tempoT = 0;
     this.timeLeft = 90 * 60;
+    this.focusX = 480;
   }
 
   update(act) {
@@ -398,13 +411,16 @@ class LompatTali {
     this.rope(ctx, false);
     drawFighter(ctx, this.me, null, t);
     this.rope(ctx, true);
-    comicText(ctx, `SKOR ${this.score.toLocaleString('id-ID')}`, 24, 40, 34, '#ffd23f', 'left');
-    hearts(ctx, 36, 82, this.lives, 3);
-    comicText(ctx, `${this.jumps} LOMPATAN`, 936, 40, 30, '#33e1ff', 'right');
-    timer(ctx, this.timeLeft);
-    if (this.combo >= 5) comicText(ctx, `${this.combo} BERUNTUN`, 936, 76, 22, '#ff3fa4', 'right');
-    if (this.surge > 0) comicText(ctx, 'NGEBUT!', 480, 140, 44, '#ff3fa4');
-    if (this.pause > 0 && this.jumps === 0 && this.lives === 3) comicText(ctx, 'Lompat (W / ↑ / tombol ▲) saat tali di bawah', 480, 140, 24, '#ffffff');
+    if (this.surge > 0) comicText(ctx, 'NGEBUT!', this.focusX, 140, 44, '#ff3fa4');
+  }
+
+  hud(ctx, t, L) {
+    score(ctx, this.score, L);
+    hearts(ctx, 32, 80, this.lives, 3);
+    comicText(ctx, `${this.jumps} LOMPATAN`, L.w - 20, 36, L.portrait ? 24 : 30, '#33e1ff', 'right');
+    if (this.combo >= 5) comicText(ctx, `${this.combo} BERUNTUN`, L.w - 20, 76, 20, '#ff3fa4', 'right');
+    timer(ctx, this.timeLeft, L);
+    if (this.pause > 0 && this.jumps === 0 && this.lives === 3) comicText(ctx, L.portrait ? 'Tekan ▲ saat tali di bawah' : 'Lompat (W / ↑) saat tali di bawah', L.w / 2, L.h - 26, 22, '#ffffff');
   }
 
   summary() {

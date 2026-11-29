@@ -742,26 +742,35 @@ export function comicText(ctx, text, x, y, size, color, align = 'center') {
 // ---------------- HUD ----------------
 const hudTrail = [1, 1];
 
-export function drawHUD(ctx, match, t, labels) {
-  const [a, b] = match.fighters;
-  bar(ctx, a, 0, t, labels[0]);
-  bar(ctx, b, 1, t, labels[1]);
-  // timer
-  const sec = Math.ceil(match.timer / 60);
-  ctx.fillStyle = '#1a1026'; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(480, 44, 32, 0, 7); ctx.fill(); ctx.stroke();
-  comicText(ctx, String(Math.max(0, sec)), 480, 46, 36, sec <= 10 && t % 30 < 15 ? '#ff3b3b' : '#ffffff');
-  // meter jurus
-  meter(ctx, a, 0, t);
-  meter(ctx, b, 1, t);
+// Tata letak HUD: landscape (lebar 960) atau portrait (lebar 540, pita atas setinggi 120)
+function hudGeom(w) {
+  if (w >= 700) {
+    return { w, barW: 360, barH: 26, barY: 26, barX: 70, portR: 30, portX: 38, portY: 42, nameSize: 22, timerY: 44, timerR: 32,
+      meterW: 200, meterY: 512, meterX: 30, meterLabel: 18, showSpecial: true };
+  }
+  return { w, barW: (w / 2) - 100, barH: 22, barY: 16, barX: 64, portR: 26, portX: 32, portY: 34, nameSize: 17, timerY: 36, timerR: 28,
+    meterW: (w / 2) - 40, meterY: 98, meterX: 16, meterLabel: 14, showSpecial: false };
 }
 
-function bar(ctx, f, side, t, label) {
-  const W = 360, H = 26, y = 26;
-  const x = side === 0 ? 70 : 960 - 70 - W;
+export function drawHUD(ctx, match, t, labels, w = 960) {
+  const [a, b] = match.fighters;
+  const g = hudGeom(w);
+  bar(ctx, a, 0, t, labels[0], g);
+  bar(ctx, b, 1, t, labels[1], g);
+  const sec = Math.ceil(match.timer / 60);
+  ctx.fillStyle = '#1a1026'; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(w / 2, g.timerY, g.timerR, 0, 7); ctx.fill(); ctx.stroke();
+  comicText(ctx, String(Math.max(0, sec)), w / 2, g.timerY + 2, g.timerR * 1.1, sec <= 10 && t % 30 < 15 ? '#ff3b3b' : '#ffffff');
+  meter(ctx, a, 0, t, g);
+  meter(ctx, b, 1, t, g);
+}
+
+function bar(ctx, f, side, t, label, g) {
+  const W = g.barW, H = g.barH, y = g.barY;
+  const x = side === 0 ? g.barX : g.w - g.barX - W;
   const pct = f.hp / f.def.hp;
   hudTrail[side] = pct < hudTrail[side] ? lerp(hudTrail[side], pct, 0.04) : pct;
-  const sk = 14;
+  const sk = H * 0.55;
   const shape = (w) => {
     ctx.beginPath();
     if (side === 0) { ctx.moveTo(x + W - w, y); ctx.lineTo(x + W, y); ctx.lineTo(x + W - sk, y + H); ctx.lineTo(x + W - w - sk, y + H); }
@@ -770,45 +779,48 @@ function bar(ctx, f, side, t, label) {
   };
   ctx.fillStyle = '#1a1026'; shape(W); ctx.fill();
   ctx.fillStyle = '#ffffff'; shape(W * hudTrail[side]); ctx.fill();
-  const g = ctx.createLinearGradient(0, y, 0, y + H);
+  const gr = ctx.createLinearGradient(0, y, 0, y + H);
   const low = pct < 0.3;
-  g.addColorStop(0, low ? '#ff7a7a' : '#fff07a'); g.addColorStop(1, low ? '#d81b1b' : '#ff9d1a');
-  ctx.fillStyle = g; shape(W * pct); ctx.fill();
+  gr.addColorStop(0, low ? '#ff7a7a' : '#fff07a'); gr.addColorStop(1, low ? '#d81b1b' : '#ff9d1a');
+  ctx.fillStyle = gr; shape(W * pct); ctx.fill();
   ctx.strokeStyle = INK; ctx.lineWidth = 4; shape(W); ctx.stroke();
   // potret
-  const px = side === 0 ? 38 : 922;
+  const px = side === 0 ? g.portX : g.w - g.portX, py = g.portY, r = g.portR;
   ctx.fillStyle = f.def.look.accent || '#33e1ff'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(px, 42, 30, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); ctx.stroke();
   ctx.save();
-  ctx.beginPath(); ctx.arc(px, 42, 28, 0, 7); ctx.clip();
-  ctx.translate(px, 48); ctx.scale(side === 0 ? 0.95 : -0.95, 0.95);
+  ctx.beginPath(); ctx.arc(px, py, r - 2, 0, 7); ctx.clip();
+  const k = r / 31;
+  ctx.translate(px, py + 6 * k); ctx.scale((side === 0 ? 0.95 : -0.95) * k, 0.95 * k);
   drawHead(ctx, f.def.look, -6, 0, 0, f.hp <= 0 ? 'ko' : pct < 0.3 ? 'hurt' : 'normal', t, false);
   ctx.restore();
   // nama
-  const nx = side === 0 ? x + 6 : x + W - 6;
-  comicText(ctx, (label || f.def.name) + (f.def.level ? `  LV ${f.def.level}` : ''), nx, y + H + 18, 22, '#ffffff', side === 0 ? 'left' : 'right');
+  const nx = side === 0 ? x + 4 : x + W - 4;
+  const name = (label || f.def.name) + (f.def.level ? `  LV ${f.def.level}` : '');
+  comicText(ctx, name, nx, y + H + g.nameSize * 0.85, g.nameSize, '#ffffff', side === 0 ? 'left' : 'right');
   // ronde menang
   for (let i = 0; i < 2; i++) {
-    const cx = side === 0 ? x + W - 20 - i * 26 : x + 20 + i * 26;
+    const cx = side === 0 ? x + W - 16 - i * 22 : x + 16 + i * 22;
     ctx.fillStyle = i < f.wins ? '#ffd23f' : '#3a2a55';
-    star(ctx, cx, y + H + 16, 10, ctx.fillStyle);
+    star(ctx, cx, y + H + g.nameSize * 0.8, g.nameSize * 0.45, ctx.fillStyle);
   }
 }
 
-function meter(ctx, f, side, t) {
-  const W = 200, H = 14, y = 512;
-  const x = side === 0 ? 30 : 960 - 30 - W;
+function meter(ctx, f, side, t, g) {
+  const W = g.meterW, H = 12, y = g.meterY;
+  const x = side === 0 ? g.meterX : g.w - g.meterX - W;
   const pct = f.meter / 100;
   const ready = f.meter >= f.def.moves.special.cost;
   ctx.fillStyle = '#1a1026'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.roundRect(x, y, W, H, 7); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x, y, W, H, 6); ctx.fill();
   const fw = W * pct;
   if (fw > 0) {
     ctx.fillStyle = ready ? (t % 20 < 10 ? '#33e1ff' : '#7aff5a') : '#2f9bff';
-    ctx.beginPath(); ctx.roundRect(side === 0 ? x : x + W - fw, y, fw, H, 7); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(side === 0 ? x : x + W - fw, y, fw, H, 6); ctx.fill();
   }
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x + W / 2, y + 2); ctx.lineTo(x + W / 2, y + H - 2); ctx.stroke();
-  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x, y, W, H, 7); ctx.stroke();
-  comicText(ctx, ready ? `JURUS SIAP! (${f.def.special})` : 'JURUS', side === 0 ? x : x + W, y - 12, 18, ready ? '#7aff5a' : '#c9b8ff', side === 0 ? 'left' : 'right');
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x, y, W, H, 6); ctx.stroke();
+  const label = ready ? (g.showSpecial ? `JURUS SIAP! (${f.def.special})` : 'JURUS SIAP!') : 'JURUS';
+  comicText(ctx, label, side === 0 ? x : x + W, y - 10, g.meterLabel, ready ? '#7aff5a' : '#c9b8ff', side === 0 ? 'left' : 'right');
 }

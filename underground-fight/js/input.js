@@ -7,22 +7,11 @@ const MAP_SOLO = {
   KeyJ: 'punch', KeyF: 'punch', KeyK: 'kick', KeyG: 'kick', KeyL: 'special', KeyH: 'special',
   Space: 'dodge', ShiftLeft: 'dodge',
 };
-const MAP_P1 = {
-  KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'block',
-  KeyF: 'punch', KeyG: 'kick', KeyH: 'special', ShiftLeft: 'dodge',
-};
-const MAP_P2 = {
-  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'block',
-  Comma: 'punch', Numpad1: 'punch', Period: 'kick', Numpad2: 'kick', Slash: 'special', Numpad3: 'special',
-  ShiftRight: 'dodge', Numpad0: 'dodge',
-};
-
 export class Input {
   constructor() {
     this.keys = new Set();
     this.pressedKeys = new Set();
     this.touch = blankInput();
-    this.twoPlayer = false;
     addEventListener('keydown', (e) => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash'].includes(e.code)) e.preventDefault();
       if (!this.keys.has(e.code)) this.pressedKeys.add(e.code);
@@ -46,7 +35,6 @@ export class Input {
   }
 
   players() {
-    if (this.twoPlayer) return [merge(this.read(MAP_P1), this.touch), this.read(MAP_P2)];
     return [merge(this.read(MAP_SOLO), this.touch), blankInput()];
   }
 
@@ -54,7 +42,11 @@ export class Input {
     for (const el of root.querySelectorAll('[data-act]')) {
       const act = el.dataset.act;
       const ids = new Set();
-      const on = (e) => { e.preventDefault(); ids.add(e.pointerId); el.setPointerCapture?.(e.pointerId); this.touch[act] = true; el.classList.add('on'); };
+      const on = (e) => {
+        e.preventDefault(); ids.add(e.pointerId);
+        try { el.setPointerCapture?.(e.pointerId); } catch { /* pointer sudah dilepas */ }
+        this.touch[act] = true; el.classList.add('on');
+      };
       const off = (e) => { ids.delete(e.pointerId); if (!ids.size) { this.touch[act] = false; el.classList.remove('on'); } };
       el.addEventListener('pointerdown', on);
       el.addEventListener('pointerup', off);

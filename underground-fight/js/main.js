@@ -25,27 +25,69 @@ const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in win
 if (isTouch) document.body.classList.add('touch');
 input.bindTouch(touchUI);
 
-// ---------- Ukuran canvas ----------
+// ---------- Ukuran canvas & tata letak ----------
+// Landscape: arena 960x540 penuh. Portrait (prioritas HP): lebar logis 540, pita HUD 120 di atas arena,
+// panel tombol di bawah canvas, kamera mengikuti aksi.
+const VIEW = { w: 960, h: 540, hud: 0, portrait: false };
+const cam = { x: 0, z: 1, ready: false };
 let scale = 1;
+const isPlaying = () => game.scene === 'fight' || game.scene === 'minigame';
+
 function resize() {
-  scale = Math.min(innerWidth / STAGE.w, innerHeight / STAGE.h);
+  const portrait = innerHeight > innerWidth;
+  VIEW.portrait = portrait;
+  document.body.classList.toggle('portrait', portrait);
+  let cssW, cssH;
+  if (portrait) {
+    VIEW.w = 540; VIEW.hud = 120; VIEW.h = 540 + VIEW.hud;
+    const panel = isPlaying() && isTouch ? Math.max(210, Math.min(300, innerHeight * 0.34)) : 0;
+    cssW = innerWidth; cssH = (cssW * VIEW.h) / VIEW.w;
+    if (cssH > innerHeight - panel) { cssH = innerHeight - panel; cssW = (cssH * VIEW.w) / VIEW.h; }
+  } else {
+    VIEW.w = 960; VIEW.h = 540; VIEW.hud = 0;
+    const k = Math.min(innerWidth / VIEW.w, innerHeight / VIEW.h);
+    cssW = VIEW.w * k; cssH = VIEW.h * k;
+  }
+  scale = cssW / VIEW.w;
+  document.documentElement.style.setProperty('--canvas-h', `${cssH}px`);
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.style.width = `${STAGE.w * scale}px`;
-  canvas.style.height = `${STAGE.h * scale}px`;
-  canvas.width = Math.round(STAGE.w * scale * dpr);
-  canvas.height = Math.round(STAGE.h * scale * dpr);
-  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  canvas.style.width = `${cssW}px`;
+  canvas.style.height = `${cssH}px`;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  cam.ready = false;
   placeTopbar();
 }
 function placeTopbar() {
   const r = canvas.getBoundingClientRect();
-  const sc = document.body.dataset.scene;
-  const inFight = sc === 'fight' || sc === 'minigame';
-  topbar.style.left = `${inFight ? r.left + r.width / 2 : innerWidth - 60}px`;
-  // saat minigame: di bawah tengah agar tidak menutupi jalur ikon
-  topbar.style.top = `${sc === 'minigame' ? r.top + 496 * scale : inFight ? r.top + 84 * scale : innerHeight - 56}px`;
+  if (!isPlaying()) { topbar.style.left = `${innerWidth - 60}px`; topbar.style.top = `${innerHeight - 56}px`; return; }
+  if (VIEW.portrait) {
+    // di panel tombol, tengah atas
+    topbar.style.left = `${innerWidth / 2}px`;
+    topbar.style.top = `${r.bottom + 10}px`;
+  } else {
+    topbar.style.left = `${r.left + r.width / 2}px`;
+    topbar.style.top = `${r.top + (game.scene === 'minigame' ? 496 : 84) * scale}px`;
+  }
 }
 addEventListener('resize', resize);
+
+// Kamera: mengikuti titik tengah aksi, zoom out bila petarung berjauhan (hanya portrait)
+function updateCamera() {
+  if (!VIEW.portrait) { cam.x = 0; cam.z = 1; return; }
+  let focus = STAGE.w / 2, spread = 0;
+  if (game.scene === 'fight' && game.match) {
+    const [a, b] = game.match.fighters;
+    focus = (a.x + b.x) / 2; spread = Math.abs(a.x - b.x);
+  } else if (game.scene === 'minigame' && game.mg) focus = game.mg.focusX;
+  const zT = Math.max(0.62, Math.min(1, VIEW.w / (spread + 320)));
+  cam.z = cam.ready ? cam.z + (zT - cam.z) * 0.08 : zT;
+  const span = VIEW.w / cam.z;
+  let xT = focus - span / 2;
+  xT = span >= STAGE.w ? (STAGE.w - span) / 2 : Math.max(0, Math.min(STAGE.w - span, xT));
+  cam.x = cam.ready ? cam.x + (xT - cam.x) * 0.15 : xT;
+  cam.ready = true;
+}
 
 // ---------- Klik di canvas (tombol jeda) ----------
 let clicks = [];
@@ -53,7 +95,7 @@ let buttons = [];
 canvas.addEventListener('pointerdown', (e) => {
   sfx.unlock();
   const r = canvas.getBoundingClientRect();
-  clicks.push({ x: ((e.clientX - r.left) / r.width) * STAGE.w, y: ((e.clientY - r.top) / r.height) * STAGE.h });
+  clicks.push({ x: ((e.clientX - r.left) / r.width) * VIEW.w, y: ((e.clientY - r.top) / r.height) * VIEW.h });
 });
 addEventListener('keydown', () => sfx.unlock());
 addEventListener('pointerdown', () => sfx.unlock());
@@ -67,7 +109,7 @@ function clicked() {
 let profile = loadProfile();
 const game = {
   scene: 'menu', t: 0, match: null, bot: null, fx: new FX(), paused: false, endT: 0, fightT: -1,
-  combo: [null, null], mode: null, // mode: {type:'fight'|'versus'|'training', npc, tier, kind, bonus}
+  combo: [null, null], mode: null, // mode: {type:'fight'|'training', npc, tier, kind, bonus}
   tab: 'tarung', npcId: 'jago', tierId: 'sedang', slot: 'atasan', board: 'combo', mg: null, prevAct: {},
 };
 
@@ -89,7 +131,7 @@ function setScene(s) {
   $('create').hidden = s !== 'create';
   $('hub').hidden = s !== 'hub';
   $('reward').hidden = s !== 'reward';
-  placeTopbar();
+  resize();
   if (s === 'hub') renderHub();
 }
 
@@ -232,7 +274,6 @@ function renderTarung() {
   }));
   const t = TIERS.find((x) => x.id === game.tierId);
   $('tierInfo').textContent = `Lawan level ${lv}. Menang: +${t.xpWin} XP, +${t.coinWin} koin. Kalah: +${t.xpLose} XP, +${t.coinLose} koin.`;
-  $('versusBtn').hidden = isTouch;
 }
 
 function renderLatihan() {
@@ -380,14 +421,13 @@ const BAG_DEF = { bag: true, name: 'SAMSAK', hp: 1, speed: 0, jump: 0, weight: 0
 
 function startMode(mode) {
   game.mode = mode;
-  input.twoPlayer = mode.type === 'versus';
   const me = playerDef(profile);
   if (mode.type === 'training') {
     const npc = NPCS[Math.floor(Math.random() * NPCS.length)];
     game.fx = new FX();
     game.mg = createMinigame(mode.kind, {
       playerDef: me, bagDef: BAG_DEF, npcDefPick: npcDef(npc, profile.level), fx: game.fx, sfx,
-      keys: isTouch ? { punch: 'P', kick: 'T', block: 'H', dodge: 'HINDAR', up: '▲' } : { punch: 'J', kick: 'K', block: 'S', dodge: 'SPASI', up: 'W' },
+      keys: isTouch ? { punch: 'P', kick: 'T', block: 'H', blockLong: 'tombol TAHAN', dodge: 'tombol HINDAR', up: 'tombol ▲' } : { punch: 'J', kick: 'K', block: 'S', blockLong: 'S', dodge: 'SPASI', up: 'W' },
     });
     game.paused = false;
     game.endT = 0;
@@ -396,9 +436,8 @@ function startMode(mode) {
     return;
   } else {
     const npc = NPCS.find((n) => n.id === mode.npc);
-    const lv = mode.type === 'versus' ? profile.level : npcLevel(mode.tier);
-    game.match = new Match(me, npcDef(npc, lv));
-    game.bot = mode.type === 'versus' ? null : createBot(TIERS.find((t) => t.id === mode.tier).ai);
+    game.match = new Match(me, npcDef(npc, npcLevel(mode.tier)));
+    game.bot = createBot(TIERS.find((t) => t.id === mode.tier).ai);
   }
   game.fx = new FX();
   game.paused = false;
@@ -409,7 +448,6 @@ function startMode(mode) {
 }
 
 $('fightBtn').addEventListener('click', () => { sfx.confirm(); startMode({ type: 'fight', npc: game.npcId, tier: game.tierId }); });
-$('versusBtn').addEventListener('click', () => { sfx.confirm(); startMode({ type: 'versus', npc: game.npcId }); });
 $('againBtn').addEventListener('click', () => { sfx.confirm(); startMode(game.mode); });
 $('homeBtn').addEventListener('click', () => { sfx.blip(); setScene('hub'); });
 
@@ -463,11 +501,7 @@ function finishMode() {
   let title, sub, ups = [];
   const st = me.stats;
 
-  if (mode.type === 'versus') {
-    const w = m.result.winner;
-    title = w === -1 ? 'Seri!' : `Pemain ${w + 1} menang!`;
-    sub = 'Pertandingan lawan teman tidak memberi XP.';
-  } else {
+  {
     const w = m.result.winner;
     const won = w === 0, draw = w === -1;
     const r = fightReward(mode.tier, won, draw, me.wins);
@@ -479,7 +513,7 @@ function finishMode() {
     sub = `Lawan: ${m.fighters[1].def.name} LV ${m.fighters[1].def.level}`;
     list.push(['Ronde menang', `${me.wins}-${m.fighters[1].wins}`], ['Pukulan kena', st.hits], ['Combo terpanjang', `${st.maxCombo} hit`], ['XP', `+${r.xp}`], ['Koin', `+${r.coins}`]);
   }
-  if (mode.type !== 'versus') save();
+  save();
   showReward(title, sub, list, ups);
 }
 
@@ -562,96 +596,118 @@ function handleEvent(e, m) {
 // ---------- Render ----------
 function render() {
   buttons = [];
-  ctx.save();
+  const dpr = canvas.width / VIEW.w;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const fx = game.fx;
+  const L = { w: VIEW.w, h: VIEW.h, portrait: VIEW.portrait };
+  updateCamera();
+  // latar (area di atas arena saat zoom out)
+  ctx.fillStyle = '#12062b'; ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  // dunia (ikut kamera)
+  ctx.save();
+  const worldTop = VIEW.hud + STAGE.h * (1 - cam.z);
   if (fx.shake) ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
+  ctx.translate(0, worldTop); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, 0);
   drawArena(ctx, game.t, fx.hype);
-  if (game.scene === 'fight') renderFight();
-  else if (game.scene === 'minigame') renderMinigame();
-  else { ctx.fillStyle = 'rgba(18,6,43,0.35)'; ctx.fillRect(0, 0, STAGE.w, STAGE.h); }
+  if (game.scene === 'fight') renderFightWorld();
+  else if (game.scene === 'minigame') {
+    game.mg.view = { l: cam.x, r: cam.x + VIEW.w / cam.z };
+    game.mg.draw(ctx, game.t);
+    fx.draw(ctx);
+  }
   ctx.restore();
-  if (fx.flash) { ctx.fillStyle = `rgba(255,255,255,${fx.flash / 10})`; ctx.fillRect(0, 0, STAGE.w, STAGE.h); }
+  // layar (HUD, banner, menu jeda)
+  if (VIEW.portrait && isPlaying()) {
+    const g = ctx.createLinearGradient(0, 0, 0, VIEW.hud);
+    g.addColorStop(0, '#12062b'); g.addColorStop(1, 'rgba(18,6,43,0.85)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW.w, VIEW.hud);
+  }
+  if (game.scene === 'fight') renderFightScreen(L);
+  else if (game.scene === 'minigame') renderMinigameScreen(L);
+  else { ctx.fillStyle = 'rgba(18,6,43,0.35)'; ctx.fillRect(0, 0, VIEW.w, VIEW.h); }
+  if (fx.flash) { ctx.fillStyle = `rgba(255,255,255,${fx.flash / 10})`; ctx.fillRect(0, 0, VIEW.w, VIEW.h); }
   drawPreviews();
 }
 
-function dim(a = 0.55) { ctx.fillStyle = `rgba(18,6,43,${a})`; ctx.fillRect(0, 0, STAGE.w, STAGE.h); }
+function dim(a = 0.55) { ctx.fillStyle = `rgba(18,6,43,${a})`; ctx.fillRect(0, 0, VIEW.w, VIEW.h); }
 
-function renderFight() {
+function renderFightWorld() {
   const m = game.match, t = game.t;
   const [a, b] = m.fighters;
   const order = b.state === 'attack' && a.state !== 'attack' ? [a, b] : [b, a];
   for (const f of order) drawFighter(ctx, f, f === a ? b : a, t);
   game.fx.draw(ctx);
-  drawHUD(ctx, m, t, [a.def.name, b.def.name + (game.bot ? '' : ' (P2)')]);
+}
 
+function renderFightScreen(L) {
+  const m = game.match;
+  const [a, b] = m.fighters;
+  drawHUD(ctx, m, game.t, [a.def.name, b.def.name], L.w);
+  const cy = L.portrait ? 190 : 150;
   game.combo.forEach((c, i) => {
     if (!c) return;
     if (--c.t <= 0) { game.combo[i] = null; return; }
-    const x = i === 0 ? 120 : 840;
-    comicText(ctx, `${c.n} HIT!`, x, 150, 34 + Math.min(c.n, 6) * 3, '#ffd23f');
-    comicText(ctx, 'COMBO', x, 182, 20, '#ff3fa4');
+    const x = i === 0 ? (L.portrait ? 80 : 120) : L.w - (L.portrait ? 80 : 120);
+    comicText(ctx, `${c.n} HIT!`, x, cy, (L.portrait ? 28 : 34) + Math.min(c.n, 6) * 3, '#ffd23f');
+    comicText(ctx, 'COMBO', x, cy + 30, 18, '#ff3fa4');
   });
-
+  const big = L.portrait ? 0.7 : 1;
   if (m.phase === 'intro') {
-    if (m.training) banner(m.training === 'samsak' ? 'PUKUL SAMSAK!' : 'TAHAN SERANGAN!', m.phaseT / 70, '#ffd23f', 70);
-    else {
-      const finalR = a.wins === 1 && b.wins === 1;
-      if (m.phaseT < 45) banner(finalR ? 'RONDE PENENTUAN' : `RONDE ${m.round}`, m.phaseT / 45, '#ffd23f');
-      else banner('SIAP...', (m.phaseT - 45) / 25, '#ffffff');
-    }
+    const finalR = a.wins === 1 && b.wins === 1;
+    if (m.phaseT < 45) banner(finalR ? 'RONDE PENENTUAN' : `RONDE ${m.round}`, m.phaseT / 45, '#ffd23f', 90 * big, L);
+    else banner('SIAP...', (m.phaseT - 45) / 25, '#ffffff', 90 * big, L);
   }
-  if (game.fightT >= 0 && game.fightT < 45) { banner(m.training ? 'MULAI!' : 'TARUNG!', game.fightT / 45, '#ff3fa4'); game.fightT++; }
+  if (game.fightT >= 0 && game.fightT < 45) { banner('TARUNG!', game.fightT / 45, '#ff3fa4', 90 * big, L); game.fightT++; }
   if (m.phase === 'roundEnd') {
     const k = m.phaseT;
     if (k < 110) {
-      if (m.roundWinner !== -1 && (a.hp <= 0 || b.hp <= 0)) banner('K.O.!', Math.min(1, k / 110), '#ff3b3b', 140);
-      else banner(m.roundWinner === -1 ? 'SERI!' : 'WAKTU HABIS!', Math.min(1, k / 110), '#ffd23f');
+      if (m.roundWinner !== -1 && (a.hp <= 0 || b.hp <= 0)) banner('K.O.!', Math.min(1, k / 110), '#ff3b3b', 140 * big, L);
+      else banner(m.roundWinner === -1 ? 'SERI!' : 'WAKTU HABIS!', Math.min(1, k / 110), '#ffd23f', 90 * big, L);
     } else {
       const w = m.roundWinner;
-      banner(w === -1 ? 'RONDE SERI' : `${m.fighters[w].def.name} MENANG!`, Math.min(1, (k - 110) / 90), '#7aff5a', 60);
+      banner(w === -1 ? 'RONDE SERI' : `${m.fighters[w].def.name} MENANG!`, Math.min(1, (k - 110) / 90), '#7aff5a', 60 * big, L);
     }
   }
   if (m.phase === 'matchEnd') {
     const w = m.result.winner;
-    const text = m.training ? 'SELESAI!' : w === -1 ? 'SERI!' : game.mode.type === 'versus' ? `PEMAIN ${w + 1} MENANG!` : w === 0 ? 'KAMU MENANG!' : 'KAMU KALAH!';
+    const text = w === -1 ? 'SERI!' : w === 0 ? 'KAMU MENANG!' : 'KAMU KALAH!';
     dim(Math.min(0.5, game.endT / 60));
-    banner(text, Math.min(0.8, game.endT / 110), w === 1 && !m.training && game.bot ? '#ff3b3b' : '#ffd23f', 90);
+    banner(text, Math.min(0.8, game.endT / 110), w === 1 ? '#ff3b3b' : '#ffd23f', 90 * big, L);
   }
-  if (game.paused) {
-    dim(0.7);
-    comicText(ctx, 'JEDA', 480, 200, 90, '#ffd23f');
-    bigButton('resume', 'LANJUT (Enter)', 360, 270, 240);
-    bigButton('menu', 'KE MARKAS (Q)', 360, 330, 240);
-  }
+  if (game.paused) pauseMenu(L);
   if (!isTouch && m.phase !== 'matchEnd' && m.round === 1 && m.timer > (m.roundTime - 10) * 60) {
     ctx.font = '600 13px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.textAlign = 'center';
-    ctx.fillText(input.twoPlayer
-      ? 'P1: A/D gerak · W lompat · S tahan · F pukul · G tendang · H jurus · Shift kiri hindar   |   P2: Panah · , pukul · . tendang · / jurus · Shift kanan'
-      : 'A/D gerak · W lompat · S tahan · J pukul · K tendang · L jurus (meter 50%) · Spasi hindar · Esc jeda', 480, 492);
+    ctx.fillText(L.portrait ? 'A/D · W lompat · S tahan · J pukul · K tendang · L jurus · Spasi hindar'
+      : 'A/D gerak · W lompat · S tahan · J pukul · K tendang · L jurus (meter 50%) · Spasi hindar · Esc jeda', L.w / 2, L.h - 48);
   }
 }
 
-function renderMinigame() {
+function renderMinigameScreen(L) {
   const mg = game.mg;
-  mg.draw(ctx, game.t);
-  game.fx.draw(ctx);
+  mg.hud(ctx, game.t, L);
   if (mg.done) {
     dim(Math.min(0.5, game.endT / 60));
-    banner(mg.endReason.toUpperCase(), Math.min(0.8, game.endT / 70), '#ffd23f', 70);
+    banner(mg.endReason.toUpperCase(), Math.min(0.8, game.endT / 70), '#ffd23f', L.portrait ? 56 : 70, L);
   }
-  if (game.paused) {
-    dim(0.7);
-    comicText(ctx, 'JEDA', 480, 200, 90, '#ffd23f');
-    bigButton('resume', 'LANJUT (Enter)', 360, 270, 240);
-    bigButton('menu', 'KE MARKAS (Q)', 360, 330, 240);
-  }
+  if (game.paused) pauseMenu(L);
 }
 
-function banner(text, k, color, size = 90) {
+function pauseMenu(L) {
+  dim(0.7);
+  const cx = L.w / 2, cy = L.h / 2;
+  comicText(ctx, 'JEDA', cx, cy - 80, 90, '#ffd23f');
+  bigButton('resume', isTouch ? 'LANJUT' : 'LANJUT (Enter)', cx - 120, cy - 10, 240);
+  bigButton('menu', isTouch ? 'KE MARKAS' : 'KE MARKAS (Q)', cx - 120, cy + 50, 240);
+}
+
+function banner(text, k, color, size, L) {
   const sc = k < 0.2 ? 0.4 + (k / 0.2) * 0.8 : k < 0.3 ? 1.2 - ((k - 0.2) / 0.1) * 0.2 : 1;
+  // perkecil teks panjang agar muat di layar sempit
+  ctx.font = `${size}px "Bangers", Impact, sans-serif`;
+  const fit = Math.min(1, (L.w - 40) / Math.max(1, ctx.measureText(text).width));
   ctx.save();
   ctx.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : 1;
-  ctx.translate(480, 250); ctx.rotate(-0.04); ctx.scale(sc, sc);
+  ctx.translate(L.w / 2, L.portrait ? VIEW.hud + 200 : 250); ctx.rotate(-0.04); ctx.scale(sc * fit, sc * fit);
   comicText(ctx, text, 0, 0, size, color);
   ctx.restore();
 }
