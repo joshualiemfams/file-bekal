@@ -97,12 +97,28 @@
           <div id="tnPrizes" class="prizes"></div>
           <p id="tnWhen" class="lead"></p>
           <p id="tnSlots" class="hint"></p>
+          <label id="tnAgeWrap" class="check"><input type="checkbox" id="tnAge"> Saya berusia 18 tahun ke atas dan setuju dengan aturan turnamen</label>
           <div class="row">
             <button id="tnRegister" class="btn big"></button>
             <button id="tnCheckin" class="btn big online" hidden>Check-in</button>
           </div>
           <p id="tnStatus" class="hint"></p>
           <div id="tnStandings"></div>
+          <form id="tnPayout" class="payout" hidden>
+            <h3>Data pencairan hadiah</h3>
+            <label for="poMethod">Kirim ke</label>
+            <select id="poMethod" required>
+              <option value="">Pilih...</option>
+              <option>DANA</option><option>OVO</option><option>GoPay</option><option>ShopeePay</option>
+              <option>Bank BCA</option><option>Bank BRI</option><option>Bank Mandiri</option><option>Bank BNI</option>
+            </select>
+            <label for="poNumber">Nomor HP / nomor rekening</label>
+            <input id="poNumber" inputmode="numeric" maxlength="20" required autocomplete="off">
+            <label for="poOwner">Nama pemilik akun</label>
+            <input id="poOwner" maxlength="60" required autocomplete="off">
+            <p class="hint small">Data ini hanya dipakai untuk mengirim hadiahmu, tidak ditampilkan ke pemain lain.</p>
+            <button type="submit" class="btn">Kirim data</button>
+          </form>
           <div id="tnBracket" class="bracket"></div>
           <ul id="tnLog" class="champs"></ul>
           <details class="rules">
@@ -113,7 +129,8 @@
               <li>Pendaftaran dibuka 24 jam sebelum mulai. Check-in wajib di 15 menit terakhir; yang tidak check-in tidak ikut bracket dan HTM tidak dikembalikan.</li>
               <li>Sistem gugur, best of 3 ronde, ada perebutan juara 3. Stats semua peserta disamakan.</li>
               <li>Tidak masuk arena dalam 2 menit saat dipanggil = kalah WO. Koneksi putus lebih dari 10 detik = kalah.</li>
-              <li>Pemenang wajib berusia 18+ dan verifikasi identitas (KTP) sebelum hadiah dicairkan. Hadiah dipotong pajak sesuai aturan yang berlaku.</li>
+              <li>Peserta menyatakan berusia 18 tahun ke atas saat mendaftar. Tidak perlu upload KTP.</li>
+              <li>Hadiah dikirim ke e-wallet atau rekening pemenang dalam 1x24 jam setelah data pencairan diisi. Nama pemilik akun dicocokkan otomatis. Pajak hadiah ditanggung penyelenggara: pemenang menerima hadiah utuh.</li>
               <li>Satu orang satu akun. Joki, akun ganda, atau sengaja mengalah = diskualifikasi tanpa pengembalian HTM.</li>
               <li>Tidak ada taruhan dalam bentuk apa pun.</li>
             </ol>

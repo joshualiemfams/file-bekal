@@ -718,8 +718,10 @@ function renderTurnamen() {
 
   const reg = $('tnRegister'), chk = $('tnCheckin');
   const you = i?.you;
+  if (!you) $('tnPayout').hidden = true;
   chk.hidden = !(you && you.paid && !you.checkedIn && status === 'open' && (phase === 'checkin' || phase === 'registration+checkin'));
   reg.hidden = !!you || status !== 'open';
+  $('tnAgeWrap').hidden = reg.hidden;
   reg.disabled = !SERVER_URL || !i || !['registration', 'checkin', 'registration+checkin'].includes(phase);
   reg.textContent = i?.dev ? 'Daftar (uji coba, gratis)' : `Daftar · ${rupiah(TOURNEY.fee)}`;
   let note = '';
@@ -730,7 +732,10 @@ function renderTurnamen() {
       : status === 'open' ? 'Sudah check-in. Tunggu turnamen dimulai, kamu akan dipanggil otomatis ke arena.'
       : you.alive ? 'Kamu masih bertanding. Tetap di halaman ini, kamu akan dipanggil ke arena.' : 'Perjalananmu di turnamen ini sudah selesai. Terima kasih sudah ikut!';
     const myPrize = i.payouts?.find((p) => p.name === you.name);
-    if (myPrize) note = `Selamat, kamu juara ${myPrize.place}! Hadiah ${rupiah(myPrize.amount)} dicairkan setelah verifikasi identitas (KTP, 18+).`;
+    if (myPrize) note = myPrize.status === 'menunggu data pencairan'
+      ? `Selamat, kamu juara ${myPrize.place}! Isi data pencairan di bawah untuk menerima ${rupiah(myPrize.amount)}.`
+      : `Selamat, kamu juara ${myPrize.place}! Hadiah ${rupiah(myPrize.amount)}: ${myPrize.status}.`;
+    $('tnPayout').hidden = !(myPrize && myPrize.status === 'menunggu data pencairan');
   }
   $('tnStatus').textContent = note;
 
@@ -751,12 +756,21 @@ function renderTurnamen() {
 $('tnRegister').addEventListener('click', async () => {
   sfx.confirm();
   try {
-    const r = await tnFetch('/register', { profile: onlineProfile(), rank: profile.rank });
+    if (!$('tnAge').checked) { toast('Centang dulu pernyataan usia 18+ dan setuju aturan.'); return; }
+    const r = await tnFetch('/register', { profile: onlineProfile(), rank: profile.rank, adult: true });
     try { localStorage.setItem(tnKey(tn.info.id), r.entryId); } catch { /* abaikan */ }
     if (r.payment) toast(r.payment);
     else toast('Terdaftar! Check-in 15 menit sebelum mulai.');
     await tnRefresh();
   } catch (e) { toast(e.message); }
+});
+$('tnPayout').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await tnFetch('/payout-info', { entryId: tnEntry(tn.info.id), method: $('poMethod').value, number: $('poNumber').value, owner: $('poOwner').value });
+    toast('Data pencairan terkirim. Hadiah dikirim maksimal 1x24 jam.');
+    await tnRefresh();
+  } catch (err) { toast(err.message); }
 });
 $('tnCheckin').addEventListener('click', async () => {
   sfx.confirm();

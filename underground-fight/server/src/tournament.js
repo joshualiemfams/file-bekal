@@ -54,6 +54,7 @@ export class TournamentRoom extends DurableObject {
       const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
       if (path === '/register') return json(await this.register(body));
       if (path === '/checkin') return json(await this.checkin(body));
+      if (path === '/payout-info') return json(await this.payoutInfo(body));
       if (path === '/result') return json(await this.onResult(body));
       if (path === '/dev/start' && this.dev) return json(await this.start());
       if (path === '/alarm-check') return json({ ok: true });
@@ -64,9 +65,10 @@ export class TournamentRoom extends DurableObject {
   }
 
   // ---------- pendaftaran ----------
-  async register({ token, profile, rank }) {
+  async register({ token, profile, rank, adult }) {
     const ph = this.phase();
     if (!['registration', 'registration+checkin', 'checkin'].includes(ph)) throw new Error('Pendaftaran belum dibuka atau sudah ditutup.');
+    if (adult !== true) throw new Error('Peserta wajib menyatakan berusia 18 tahun ke atas.');
     const who = await identify(this.env, token, profile, rank);
     if (!who.verified && !this.dev) throw new Error('Turnamen berhadiah wajib masuk dengan akun (login Google).');
     const entries = Object.values(this.state.entries);
@@ -91,6 +93,24 @@ export class TournamentRoom extends DurableObject {
     const ph = this.phase();
     if (ph !== 'checkin' && ph !== 'registration+checkin') throw new Error('Check-in dibuka 15 menit sebelum mulai.');
     e.checkedIn = true;
+    await this.save();
+    this.broadcast();
+    return { ok: true };
+  }
+
+  // Pemenang mengisi tujuan transfer hadiah (tanpa KTP). Disimpan di server, tidak ditampilkan ke pemain lain.
+  async payoutInfo({ entryId, method, number, owner }) {
+    const p = this.state.payouts?.find((x) => x.id === entryId);
+    if (!p) throw new Error('Kamu tidak termasuk juara turnamen ini.');
+    const METHODS = ['DANA', 'OVO', 'GoPay', 'ShopeePay', 'Bank BCA', 'Bank BRI', 'Bank Mandiri', 'Bank BNI'];
+    const num = String(number || '').replace(/[^0-9]/g, '');
+    const name = String(owner || '').replace(/[^A-Za-z .'-]/g, '').trim().slice(0, 60);
+    if (!METHODS.includes(method)) throw new Error('Pilih e-wallet atau bank tujuan.');
+    if (num.length < 8 || num.length > 20) throw new Error('Nomor HP/rekening tidak valid.');
+    if (name.length < 3) throw new Error('Isi nama pemilik akun.');
+    p.account = { method, number: num, owner: name, at: Date.now() };
+    p.status = 'diproses';
+    this.log(`Data pencairan juara ${p.place} diterima.`);
     await this.save();
     this.broadcast();
     return { ok: true };
@@ -164,7 +184,7 @@ export class TournamentRoom extends DurableObject {
     this.log(`${m.id === 'BRONZE' ? 'Perebutan juara 3' : roundName(b.rounds[m.round].length)}: ${name(winnerEntry)} menang${how === 'wo' ? ' (WO)' : ''}.`);
     if (isFinished(b)) {
       this.state.status = 'done';
-      this.state.payouts = payouts(b).map((p) => ({ ...p, name: name(p.id), uid: this.state.entries[p.id]?.uid || null, status: 'menunggu verifikasi' }));
+      this.state.payouts = payouts(b).map((p) => ({ ...p, name: name(p.id), uid: this.state.entries[p.id]?.uid || null, status: 'menunggu data pencairan' }));
       this.log(`Selesai. Juara: ${this.state.payouts.map((p) => `${p.place}. ${p.name}`).join(', ')}.`);
     }
     await this.save();

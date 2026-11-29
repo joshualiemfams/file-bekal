@@ -296,3 +296,10 @@ body.portrait .actions .kick { grid-area: 2 / 2; }
 .rules { margin-top: 12px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .rules summary { cursor: pointer; color: #fff; font-weight: 800; }
 .rules ol { padding-left: 20px; }
+
+.check { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.check input { width: 22px; height: 22px; flex: none; accent-color: var(--pink); }
+.payout { display: grid; gap: 6px; background: var(--panel-2); border: 3px solid var(--yellow); border-radius: 12px; padding: 12px; margin-top: 10px; max-width: 420px; }
+.payout h3 { margin: 0; font: 400 20px var(--display); letter-spacing: 1px; color: var(--yellow); }
+.payout label { font-weight: 700; font-size: 13px; }
+.payout input, .payout select { font: 600 16px system-ui, sans-serif; padding: 8px 10px; border-radius: 8px; border: 2px solid var(--ink); background: #fff; color: var(--ink); width: 100%; }

@@ -124,15 +124,19 @@ create table if not exists public.tournament_entries (
   primary key (tournament_id, user_id)
 );
 
--- Pencairan hadiah: wajib verifikasi identitas dulu
+-- Pencairan hadiah: tanpa KTP. Pemenang mengisi tujuan transfer; nama pemilik dicocokkan payment gateway.
+-- Pajak hadiah ditanggung penyelenggara (pemenang menerima utuh).
 create table if not exists public.payouts (
   tournament_id text not null references public.tournaments (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
   place int not null check (place between 1 and 3),
   amount int not null,
-  tax int not null default 0,               -- potongan PPh atas hadiah
-  status text not null default 'menunggu verifikasi'
-    check (status in ('menunggu verifikasi', 'terverifikasi', 'dibayar', 'ditolak')),
+  tax_borne int not null default 0,         -- pajak yang dibayar penyelenggara
+  payout_method text,                       -- DANA / OVO / GoPay / ShopeePay / Bank ...
+  payout_account text,                      -- nomor HP / rekening
+  payout_name text,                         -- nama pemilik akun
+  status text not null default 'menunggu data pencairan'
+    check (status in ('menunggu data pencairan', 'diproses', 'dibayar', 'gagal')),
   paid_at timestamptz,
   primary key (tournament_id, place)
 );

@@ -34,7 +34,7 @@ async function playMatch(a, level) {
 
 async function player(i, opts = {}) {
   const name = `BOT ${i}`;
-  const reg = await api('/register', { profile: { name, style: ['tinju', 'silat', 'jalanan'][i % 3] }, rank: 1000 + i * 40 });
+  const reg = await api('/register', { profile: { name, style: ['tinju', 'silat', 'jalanan'][i % 3] }, rank: 1000 + i * 40, adult: true });
   assert.ok(reg.entryId, `daftar ${name}: ${JSON.stringify(reg)}`);
   assert.equal((await api('/checkin', { entryId: reg.entryId })).ok, true);
   const live = await open(`${WS}/tournament/live?id=${TID}&entry=${reg.entryId}`);
@@ -64,6 +64,15 @@ for (let i = 0; i < 400; i++) {
 }
 assert.equal(info.status, 'done', 'turnamen selesai');
 assert.deepEqual(info.payouts.map((p) => p.amount), [200000, 100000, 50000]);
+assert.ok(info.payouts.every((p) => p.status === 'menunggu data pencairan'));
+// juara 1 mengisi e-wallet (tanpa KTP); pemain lain tidak bisa mengisi untuk juara
+const champ = players.find((p) => p.name === info.payouts[0].name);
+const loser = players.find((p) => !info.payouts.some((x) => x.name === p.name));
+assert.ok((await api('/payout-info', { entryId: loser.entryId, method: 'DANA', number: '081234567890', owner: 'Orang Lain' })).error);
+assert.ok((await api('/payout-info', { entryId: champ.entryId, method: 'DANA', number: '0812-3456-7890', owner: 'Si Juara' })).ok);
+info = await api('');
+assert.equal(info.payouts[0].status, 'diproses');
+assert.ok(!JSON.stringify(info).includes('081234567890'), 'nomor e-wallet tidak bocor ke info publik');
 assert.equal(new Set(info.standings.map((s) => s.name)).size, 3);
 const qf = info.bracket.rounds[0].matches;
 const noShowMatch = qf.find((m) => m.a === 'BOT 2' || m.b === 'BOT 2');
@@ -78,12 +87,14 @@ for (const p of players) p.live.close();
 
 // Batal bila peserta kurang dari minimal (uji coba: minimal 2) -> HTM dikembalikan
 const TID2 = TID + '-sepi';
-const reg = await (await fetch(`${HTTP}/tournament/register?id=${TID2}`, { method: 'POST', body: JSON.stringify({ profile: { name: 'SENDIRI' } }) })).json();
+const reg = await (await fetch(`${HTTP}/tournament/register?id=${TID2}`, { method: 'POST', body: JSON.stringify({ profile: { name: 'SENDIRI' }, adult: true }) })).json();
 await fetch(`${HTTP}/tournament/checkin?id=${TID2}`, { method: 'POST', body: JSON.stringify({ entryId: reg.entryId }) });
 const c = await (await fetch(`${HTTP}/tournament/dev/start?id=${TID2}`, { method: 'POST', body: '{}' })).json();
 const ci = await (await fetch(`${HTTP}/tournament?id=${TID2}`)).json();
 assert.equal(c.status, 'cancelled'); assert.equal(ci.refunded, 1);
 console.log('Peserta kurang dari minimal: turnamen batal, HTM dikembalikan: OK');
+// tanpa pernyataan 18+ ditolak
+assert.ok((await (await fetch(`${HTTP}/tournament/register?id=${TID2}-x`, { method: 'POST', body: JSON.stringify({ profile: { name: 'BOCIL' } }) })).json()).error);
 // hasil pertandingan tidak bisa dikirim dari luar
 assert.equal((await fetch(`${HTTP}/tournament/result?id=${TID}`, { method: 'POST', body: '{}' })).status, 403);
 console.log('OK');
