@@ -42,7 +42,7 @@ npm test
 
 Angka keseimbangan (dari `npm test`): satu sesi latihan tidak cukup untuk naik level; level 10 sekitar 38 kemenangan; level 100 kira-kira setahun bermain rutin.
 
-**Blackjack arcade**: melawan bandar dengan chip virtual gratis (isi ulang sampai 1.000 per hari). Chip tidak bisa dibeli, ditukar ke koin/uang, atau dikirim ke pemain lain. Sengaja **tidak** ada turnamen berbayar/berhadiah uang untuk blackjack karena hasilnya ditentukan keberuntungan kartu (masuk kategori judi).
+**Blackjack arcade**: melawan bandar dengan chip virtual gratis (isi ulang sampai 1.000 per hari). Chip tidak bisa dibeli, ditukar ke koin/uang, atau dikirim ke pemain lain. Ada papan skor mingguan (untung bersih tertinggi) dengan hadiah kosmetik Raja Meja untuk 3 teratas. Sengaja **tidak** ada turnamen berbayar/berhadiah uang untuk blackjack karena hasilnya ditentukan keberuntungan kartu (masuk kategori judi).
 
 **Mode Tarung**: *Ranked* (stats disamakan, murni skill, memberi poin rank) dan *Bebas* (stats ikut dihitung). Divisi: Anak Gang → Jagoan Pasar (1100) → Preman Terminal (1250) → Raja Wilayah (1450) → Legenda Bawah Tanah (1700). Lawan bot hanya bisa membawa sampai 1449; dua divisi teratas hanya lewat Ranked online.
 

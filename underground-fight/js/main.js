@@ -1,6 +1,6 @@
 import { Match, createFighter, STAGE } from './engine.js';
 import { STYLES, NPCS } from './fighters.js';
-import { SLOTS, ITEMS, SKINS } from './cosmetics.js';
+import { SLOTS, ITEMS, SKINS, BJ_PRIZES, itemById } from './cosmetics.js';
 import {
   STATS, STAT_CAP, TIERS, RESET_COST, TRAINING_BONUS_PER_DAY, MAX_LEVEL,
   xpToNext, statBonus, newProfile, loadProfile, saveProfile, resetProfile, playerDef, npcDef,
@@ -9,7 +9,7 @@ import {
 } from './progress.js';
 import { createBot, botInput } from './ai.js';
 import { MINIGAMES, createMinigame } from './minigames.js';
-import { Leaderboard, msToReset, formatCountdown } from './leaderboard.js';
+import { Leaderboard, msToReset, formatCountdown, weekKey, prevWeekKey } from './leaderboard.js';
 import { divisionOf, nextDivision, botRankChange, BOT_RANK_CAP } from './rank.js';
 import { RemoteMatch, packInput } from './netcode.js';
 import { SERVER_URL } from './config.js';
@@ -123,7 +123,7 @@ const game = {
 function save() { if (profile) saveProfile(profile); }
 
 const lb = new Leaderboard();
-lb.onChange(() => { if (game.scene === 'hub' && (game.tab === 'skor' || game.tab === 'latihan')) renderHub(); });
+lb.onChange(() => { if (game.scene === 'hub' && ['skor', 'latihan', 'blackjack'].includes(game.tab)) renderHub(); });
 lb.init();
 setInterval(() => { if (game.scene === 'hub' && game.tab === 'skor') $('resetIn').textContent = `Reset Senin 00.00 WIB, ${formatCountdown(msToReset())} lagi`; }, 30000);
 
@@ -325,14 +325,18 @@ function renderLatihan() {
   }));
 }
 
+const BOARDS = [...MINIGAMES, { id: 'blackjack', name: 'Blackjack' }];
+
 function renderSkor() {
   $('resetIn').textContent = `Reset Senin 00.00 WIB, ${formatCountdown(msToReset())} lagi`;
-  $('boardGames').replaceChildren(...MINIGAMES.map((g) => {
+  $('boardGames').replaceChildren(...BOARDS.map((g) => {
     const b = el('button', { type: 'button', class: game.board === g.id ? 'on' : '' }, g.name);
     b.onclick = () => { game.board = g.id; sfx.blip(); renderHub(); };
     return b;
   }));
-  $('boardNote').textContent = lb.error || (lb.mode === 'local'
+  $('boardNote').textContent = game.board === 'blackjack' && !lb.error && lb.mode !== 'local'
+    ? 'Blackjack: untung bersih tertinggi minggu ini. Hadiah kosmetik Raja Meja untuk 3 teratas.'
+    : lb.error || (lb.mode === 'local'
     ? 'Mode offline: papan skor bersama belum tersambung, jadi yang tampil hanya skormu sendiri.'
     : lb.mode === 'loading' ? 'Memuat papan skor...' : 'Skor tertinggi minggu ini jadi nomor 1. Hanya rekor terbaik tiap pemain yang dihitung.');
   const rows = lb.rows(game.board);
@@ -346,7 +350,7 @@ function renderSkor() {
   $('boardList').replaceChildren(...(list.length ? list : [el('li', { class: 'empty' }, 'Belum ada skor minggu ini. Jadilah yang pertama!')]));
   const myIdx = rows.findIndex((r) => r.me);
   $('boardMe').textContent = myIdx >= 0 ? `Peringkatmu: #${myIdx + 1} dari ${rows.length} pemain.` : 'Kamu belum punya skor minggu ini untuk minigame ini.';
-  $('champList').replaceChildren(...MINIGAMES.map((g) => {
+  $('champList').replaceChildren(...BOARDS.map((g) => {
     const c = lb.rows(g.id, 'previous')[0];
     return el('li', {}, el('span', {}, g.name), el('span', {}, c ? `${c.name} ` : 'Belum ada', c ? el('b', {}, c.score.toLocaleString('id-ID')) : ''));
   }));
@@ -394,6 +398,7 @@ function renderLemari() {
     let status, cls = 'item';
     if (equipped) { status = 'Dipakai'; cls += ' equipped'; }
     else if (owned) status = 'Pakai';
+    else if (it.reward) { status = 'Hadiah juara Blackjack mingguan'; cls += ' locked'; }
     else if (it.price === 0) { status = `Hadiah level ${it.level}`; cls += ' locked'; }
     else if (p.level < it.level) { status = `Terbuka di level ${it.level}`; cls += ' locked'; }
     else { status = `Beli ${it.price} koin`; cls += ' buy'; }
@@ -816,10 +821,36 @@ function ensureChips() {
 
 function renderBlackjackTab() {
   ensureChips();
+  claimBlackjackPrizes();
+  const w = profile.bjWeek && profile.bjWeek.week === weekKey() ? profile.bjWeek : { net: 0, peak: 0 };
+  const rows = lb.rows('blackjack');
+  const myIdx = rows.findIndex((r) => r.me);
+  const top = rows[0];
+  $('bjWeekInfo').textContent = `Untung bersih kamu minggu ini: ${w.net >= 0 ? '+' : ''}${w.net} (tertinggi ${w.peak})`
+    + (myIdx >= 0 ? ` · peringkat #${myIdx + 1} dari ${rows.length}` : '')
+    + (top ? ` · #1 ${top.name} ${top.score.toLocaleString('id-ID')}` : ' · belum ada skor minggu ini');
   $('bjChipsHub').textContent = profile.chips.toLocaleString('id-ID');
   $('bjHands').textContent = profile.bj.hands.toLocaleString('id-ID');
   $('bjBest').textContent = profile.bj.best.toLocaleString('id-ID');
 }
+
+// Hadiah kosmetik untuk 3 teratas minggu lalu (sekali per minggu, minimal 3 pemain)
+function claimBlackjackPrizes() {
+  const pw = prevWeekKey();
+  profile.bjAwards = profile.bjAwards || [];
+  if (profile.bjAwards.includes(pw) || lb.mode === 'loading') return;
+  const rows = lb.rows('blackjack', 'previous');
+  if (rows.length < 3) return;
+  const place = rows.findIndex((r) => r.me) + 1;
+  if (place < 1 || place > 3) return;
+  profile.bjAwards.push(pw);
+  const got = BJ_PRIZES[place].filter((id) => !profile.owned.includes(id));
+  profile.owned.push(...got);
+  save();
+  toast(`Juara ${place} Blackjack minggu lalu! Hadiah: ${got.map((id) => itemById(id).name).join(', ') || 'sudah dimiliki'}. Cek Lemari.`);
+}
+
+$('bjBoardBtn').addEventListener('click', () => { game.board = 'blackjack'; game.tab = 'skor'; sfx.blip(); renderHub(); });
 
 $('bjOpen').addEventListener('click', () => {
   const added = ensureChips();
@@ -873,6 +904,14 @@ function bjSettle() {
   profile.bj.hands++;
   const gain = payout - r.bet;
   if (gain > 0) { profile.bj.wins++; profile.bj.best = Math.max(profile.bj.best, gain); }
+  // untung bersih minggu ini -> papan skor (yang tercatat: puncak tertinggi)
+  const wk = weekKey();
+  if (!profile.bjWeek || profile.bjWeek.week !== wk) profile.bjWeek = { week: wk, net: 0, peak: 0 };
+  profile.bjWeek.net += gain;
+  if (profile.bjWeek.net > profile.bjWeek.peak) {
+    profile.bjWeek.peak = profile.bjWeek.net;
+    lb.submit('blackjack', profile.bjWeek.peak, { name: profile.name, level: profile.level, style: profile.style, skin: profile.skin });
+  }
   save();
   if (outcome === 'blackjack' || outcome === 'win') sfx.bell(); else if (outcome === 'push') sfx.blip(); else sfx.thud();
   const tone = gain > 0 ? 'win' : gain < 0 ? 'lose' : '';
@@ -1214,3 +1253,4 @@ Promise.race([document.fonts?.load('40px "Bangers"') ?? Promise.resolve(), new P
 // untuk tes otomatis
 window.__game = game;
 window.__profile = () => profile;
+window.__lb = lb;

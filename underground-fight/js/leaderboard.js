@@ -5,7 +5,7 @@
 
 const WIB = 7 * 3600 * 1000;
 const LOCAL_KEY = 'ufn_scores_local_v1';
-export const GAMES = ['combo', 'refleks', 'tali'];
+export const GAMES = ['combo', 'refleks', 'tali', 'blackjack'];
 
 // Kunci minggu ISO berdasarkan waktu WIB, mis. "2026-W48"
 export function weekKey(ms = Date.now()) {

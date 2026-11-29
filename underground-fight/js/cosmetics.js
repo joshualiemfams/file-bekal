@@ -90,6 +90,16 @@ export const ITEMS = [
   I('tato-legenda', 'tato', 'Tato Mahkota Legenda', 0, 70, { tattoo: 'mahkota' }),
 ];
 
+// Hadiah papan skor Blackjack mingguan (tidak bisa dibeli; level 999 = tidak pernah jadi hadiah level)
+const R = (id, slot, name, set) => ({ id, slot, name, price: 0, level: 999, reward: 'blackjack', set });
+ITEMS.push(
+  R('jaket-raja-meja', 'atasan', 'Jaket Raja Meja', { top: 'jaket', topColor: '#1f8a4a' }),
+  R('ikat-raja-meja', 'kepala', 'Ikat Kepala Raja Meja', { head: 'ikat', headColor: '#1f8a4a' }),
+  R('tinju-meja-hijau', 'tangan', 'Sarung Tinju Meja Hijau', { hands: 'tinju', handsColor: '#1f8a4a' }),
+);
+// Juara 1 dapat semua, juara 2 dua, juara 3 satu
+export const BJ_PRIZES = { 1: ['jaket-raja-meja', 'ikat-raja-meja', 'tinju-meja-hijau'], 2: ['ikat-raja-meja', 'tinju-meja-hijau'], 3: ['tinju-meja-hijau'] };
+
 export const itemById = (id) => ITEMS.find((i) => i.id === id);
 
 export const DEFAULT_EQUIP = {

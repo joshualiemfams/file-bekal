@@ -84,7 +84,7 @@ grant execute on function public.record_match(uuid, uuid, uuid, int, int, int, t
 create table if not exists public.weekly_scores (
   user_id uuid not null references public.profiles (id) on delete cascade,
   week text not null check (week ~ '^[0-9]{4}-W[0-9]{2}$'),
-  game text not null check (game in ('combo', 'refleks', 'tali')),
+  game text not null check (game in ('combo', 'refleks', 'tali', 'blackjack')),
   score int not null check (score >= 0),
   updated_at timestamptz not null default now(),
   primary key (user_id, week, game)

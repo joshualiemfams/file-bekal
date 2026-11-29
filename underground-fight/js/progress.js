@@ -139,6 +139,7 @@ export function buyItem(p, id) {
   const it = itemById(id);
   if (!it || p.owned.includes(id)) return { ok: false, msg: 'Sudah dimiliki.' };
   if (p.level < it.level) return { ok: false, msg: `Butuh level ${it.level}.` };
+  if (it.reward) return { ok: false, msg: 'Hanya untuk juara papan skor Blackjack mingguan.' };
   if (it.price === 0) return { ok: false, msg: `Hadiah otomatis di level ${it.level}.` };
   if (p.coins < it.price) return { ok: false, msg: `Koin kurang ${it.price - p.coins}.` };
   p.coins -= it.price;
