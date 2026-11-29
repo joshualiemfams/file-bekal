@@ -102,7 +102,7 @@ test/sim.mjs    Tes engine, latihan, dan progres
 1. ✅ **Core game**: 3 gaya bertarung, arena underground, mode lawan bot
 1.5 ✅ **Progres**: latihan, level 1-100, stats, kosmetik, misi harian
 2. 🔶 **PvP online**: matchmaking & pertandingan Ranked di server sudah jalan (uji lokal). Belum: login Google, deploy. Lihat `SETUP-ONLINE.md`.
-3. 🔶 **Fight Night**: dua kelas, HTM Rp15rb. Kecil (tiap 2 hari, 16 slot, hadiah Rp60rb/30rb/15rb) dan Besar (tiap Sabtu, 32 slot, hadiah Rp100rb/80rb/50rb). Pendaftaran, check-in, bracket, WO, perebutan juara 3 sudah jalan (uji lokal). Belum: pembayaran & pencairan hadiah.
+3. 🔶 **Fight Night**: dua kelas, HTM Rp15rb. Kecil (tiap 2 hari, 16 slot, hadiah Rp60rb/30rb/15rb) dan Besar (tiap Sabtu, 32 slot, hadiah Rp100rb/80rb/50rb). Pendaftaran, check-in, bracket, WO, perebutan juara 3, bayar QRIS sudah jalan (uji lokal). Belum: akun Midtrans, login, deploy.
 4. 🔶 **Pembayaran HTM & pencairan hadiah**: QRIS Midtrans + webhook terpasang (uji dengan Midtrans tiruan); hadiah ke e-wallet/rekening tanpa KTP, dikirim manual lewat endpoint admin. Belum: akun Midtrans Anda.
 5. ⬜ **Siaran final live & Hall of Fame**
 
