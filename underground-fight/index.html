@@ -50,6 +50,7 @@
       <div class="who">
         <b id="hubName">JAGOAN</b>
         <span class="lv">LV <span id="hubLevel">1</span></span>
+        <span id="hubDiv" class="div-chip"></span>
       </div>
       <div class="xp" title="XP">
         <div class="xp-bar"><i id="hubXpFill"></i></div>
@@ -79,11 +80,13 @@
           <h2>Mode</h2>
           <div id="fightModeList" class="choices"></div>
           <p id="fightModeInfo" class="hint"></p>
-          <h2>Tingkat</h2>
+          <h2>Kemampuan bot</h2>
           <div id="tierList" class="choices"></div>
           <p id="tierInfo" class="hint"></p>
+          <p id="onlineInfo" class="hint small"></p>
           <div class="row">
-            <button id="fightBtn" class="btn big">Tarung!</button>
+            <button id="onlineBtn" class="btn big online">Cari Lawan Online</button>
+            <button id="fightBtn" class="btn big">Lawan Bot</button>
           </div>
         </div>
 
@@ -132,7 +135,21 @@
         </div>
       </div>
     </div>
-    <p id="toast" class="toast" role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- Mencari lawan online -->
+  <section id="search" class="screen" hidden>
+    <div class="panel search-panel">
+      <h1 id="searchTitle" class="logo">Mencari lawan...</h1>
+      <div id="vsBox" class="vs" hidden>
+        <div><b id="vsMe"></b><small id="vsMeInfo"></small></div>
+        <span class="vs-word">VS</span>
+        <div><b id="vsOp"></b><small id="vsOpInfo"></small></div>
+      </div>
+      <p id="searchInfo" class="lead"></p>
+      <p id="searchNote" class="hint"></p>
+      <div class="row center"><button id="searchCancel" class="btn ghost">Batal</button></div>
+    </div>
   </section>
 
   <!-- Hasil -->
@@ -168,6 +185,8 @@
       <button data-act="dodge" class="dodge">HINDAR</button>
     </div>
   </div>
+
+  <p id="toast" class="toast" role="status" aria-live="polite"></p>
 
   <script type="module" src="js/main.js"></script>
 </body>

@@ -10,6 +10,10 @@ import {
 import { createBot, botInput } from './ai.js';
 import { MINIGAMES, createMinigame } from './minigames.js';
 import { Leaderboard, msToReset, formatCountdown } from './leaderboard.js';
+import { divisionOf, nextDivision, botRankChange, BOT_RANK_CAP } from './rank.js';
+import { RemoteMatch, packInput } from './netcode.js';
+import { SERVER_URL } from './config.js';
+import { buildFighterDef } from './progress.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { drawArena, drawFighter, drawHUD, FX, comicText } from './render.js';
@@ -127,10 +131,11 @@ function setScene(s) {
   topbar.classList.remove('hide');
   const playing = s === 'fight' || s === 'minigame';
   touchUI.classList.toggle('show', playing && isTouch);
-  $('pauseBtn').classList.toggle('show', playing);
+  $('pauseBtn').classList.toggle('show', playing && !game.online); // pertandingan online tidak bisa dijeda
   $('create').hidden = s !== 'create';
   $('hub').hidden = s !== 'hub';
   $('reward').hidden = s !== 'reward';
+  $('search').hidden = s !== 'search';
   resize();
   if (s === 'hub') renderHub();
 }
@@ -236,6 +241,9 @@ function renderHub() {
   const daily = ensureDaily(p);
   $('hubName').textContent = p.name;
   $('hubLevel').textContent = p.level;
+  const div = divisionOf(p.rank);
+  $('hubDiv').textContent = `${div.name} · ${p.rank}`;
+  $('hubDiv').style.background = div.color;
   const need = xpToNext(p.level);
   $('hubXpFill').style.width = p.level >= MAX_LEVEL ? '100%' : `${(p.xp / need) * 100}%`;
   $('hubXpText').textContent = p.level >= MAX_LEVEL ? 'LEVEL MAKSIMAL' : `${p.xp} / ${need} XP ke level ${p.level + 1}`;
@@ -282,7 +290,15 @@ function renderTarung() {
     b.onclick = () => { game.fightMode = fm.id; sfx.blip(); renderHub(); };
     return b;
   }));
-  $('fightModeInfo').textContent = FIGHT_MODES.find((fm) => fm.id === game.fightMode).desc;
+  const nd = nextDivision(profile.rank);
+  $('onlineBtn').hidden = game.fightMode !== 'ranked';
+  $('onlineBtn').disabled = !SERVER_URL;
+  $('onlineInfo').textContent = game.fightMode !== 'ranked' ? '' : SERVER_URL
+    ? 'Cari Lawan Online: dipasangkan dengan pemain lain yang poin rank-nya mirip. Kemampuan bot hanya untuk Lawan Bot.'
+    : 'Ranked online belum aktif: server belum dipasang.';
+  $('fightModeInfo').textContent = FIGHT_MODES.find((fm) => fm.id === game.fightMode).desc + (game.fightMode === 'ranked'
+    ? ` Poin rank kamu ${profile.rank} (${divisionOf(profile.rank).name})${nd ? `, ${nd.min - profile.rank} lagi ke ${nd.name}` : ''}.${profile.rank >= BOT_RANK_CAP ? ' Lawan bot tidak bisa menaikkan rank lebih tinggi lagi: lanjutkan di Ranked online.' : ''}`
+    : '');
   const t = TIERS.find((x) => x.id === game.tierId);
   $('tierInfo').textContent = `Lawan level ${lv}. Menang: +${t.xpWin} XP, +${t.coinWin} koin. Kalah: +${t.xpLose} XP, +${t.coinLose} koin.`;
 }
@@ -456,12 +472,151 @@ function startMode(mode) {
   game.endT = 0;
   game.fightT = -1;
   game.combo = [null, null];
+  game.online = false;
+  game.mySide = 0;
   setScene('fight');
 }
 
 $('fightBtn').addEventListener('click', () => { sfx.confirm(); startMode({ type: 'fight', npc: game.npcId, tier: game.tierId, fightMode: game.fightMode }); });
-$('againBtn').addEventListener('click', () => { sfx.confirm(); startMode(game.mode); });
+$('againBtn').addEventListener('click', () => { sfx.confirm(); if (game.mode?.type === 'online') startOnlineSearch(); else startMode(game.mode); });
 $('homeBtn').addEventListener('click', () => { sfx.blip(); setScene('hub'); });
+
+// ---------- Ranked online ----------
+const online = { lobby: null, ws: null, matched: null, state: 'idle', lastInput: -1, ping: 0, endMsg: null, reconnecting: false, tries: 0 };
+
+function onlineProfile() {
+  const def = playerDef(profile);
+  return { name: profile.name, style: profile.style, build: profile.build, level: profile.level, look: def.look };
+}
+
+function closeOnline() {
+  online.state = 'idle';
+  for (const k of ['lobby', 'ws']) { try { online[k]?.close(); } catch { /* abaikan */ } online[k] = null; }
+}
+
+function searchFail(msg) {
+  if (online.state === 'idle') return;
+  closeOnline();
+  setScene('hub');
+  toast(msg);
+}
+
+function startOnlineSearch() {
+  if (!SERVER_URL) return;
+  closeOnline();
+  game.mode = { type: 'online' };
+  online.state = 'searching'; online.endMsg = null; online.matched = null;
+  $('searchTitle').textContent = 'Mencari lawan...';
+  $('vsBox').hidden = true;
+  $('searchInfo').textContent = 'Menghubungkan ke server...';
+  $('searchNote').textContent = '';
+  $('searchCancel').hidden = false;
+  setScene('search');
+  let ws;
+  try { ws = new WebSocket(`${SERVER_URL}/lobby`); } catch { searchFail('Alamat server online tidak valid.'); return; }
+  online.lobby = ws;
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'join', profile: onlineProfile(), rank: profile.rank }));
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.t === 'queue') {
+      $('searchInfo').textContent = `Menunggu ${m.waitingSec} detik · ${m.online} pemain di lobby`;
+      if (m.verified === false) $('searchNote').textContent = 'Mode tamu: poin rank disimpan di HP ini saja sampai fitur login tersedia.';
+    } else if (m.t === 'matched') {
+      online.matched = m; online.state = 'matched';
+      sfx.bell();
+      $('searchTitle').textContent = 'Lawan ditemukan!';
+      $('vsBox').hidden = false;
+      $('vsMe').textContent = profile.name;
+      $('vsMeInfo').textContent = `LV ${profile.level} · ${divisionOf(profile.rank).name}`;
+      $('vsOp').textContent = m.opponent.name;
+      $('vsOpInfo').textContent = `LV ${m.opponent.level} · ${m.opponent.division}`;
+      $('searchInfo').textContent = 'Bersiap...';
+      $('searchNote').textContent = 'Ranked: stats disamakan, murni skill.';
+      $('searchCancel').hidden = true;
+      online.tries = 0;
+      setTimeout(connectMatch, 1800);
+    } else if (m.t === 'error') searchFail(m.message);
+  };
+  ws.onerror = () => searchFail('Tidak bisa terhubung ke server online.');
+  ws.onclose = () => { if (online.state === 'searching') searchFail('Koneksi ke server terputus.'); };
+}
+
+$('onlineBtn').addEventListener('click', () => { sfx.confirm(); startOnlineSearch(); });
+$('searchCancel').addEventListener('click', () => {
+  try { online.lobby?.send(JSON.stringify({ t: 'leave' })); } catch { /* abaikan */ }
+  closeOnline(); sfx.blip(); setScene('hub');
+});
+
+function connectMatch() {
+  const mm = online.matched;
+  if (!mm) return;
+  const ws = new WebSocket(`${SERVER_URL}/match/${mm.matchId}?key=${encodeURIComponent(mm.key)}`);
+  online.ws = ws;
+  ws.onopen = () => { online.reconnecting = false; online.lastInput = -1; };
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.t === 's' && game.match?.online) {
+      game.match.apply(m);
+      for (const ev of game.match.events) handleEvent(ev, game.match);
+    } else if (m.t === 'start') {
+      if (game.match?.online && online.state === 'playing') return; // menyambung ulang
+      const defs = m.players.map((p) => buildFighterDef({ name: p.name, style: p.style, stats: {}, look: p.look, build: p.build, level: p.level }));
+      game.match = new RemoteMatch(defs[0], defs[1], m.roundTime);
+      game.mySide = m.you; game.online = true; game.bot = null;
+      game.fx = new FX(); game.paused = false; game.endT = 0; game.fightT = -1; game.combo = [null, null];
+      online.state = 'playing'; online.opponent = m.players[1 - m.you];
+      setScene('fight');
+    } else if (m.t === 'end') {
+      online.endMsg = m;
+    } else if (m.t === 'pong') {
+      online.ping = Math.round(performance.now() - m.c);
+    } else if (m.t === 'cancel') {
+      searchFail(m.message);
+    }
+  };
+  ws.onclose = () => {
+    if (online.state === 'idle' || online.endMsg) return;
+    if (online.tries++ < 4) { online.reconnecting = true; setTimeout(connectMatch, 1500); }
+    else { searchFail('Koneksi ke pertandingan terputus.'); }
+  };
+}
+
+function stepOnline() {
+  const ws = online.ws;
+  if (ws && ws.readyState === 1) {
+    const b = packInput(input.players()[0]);
+    if (b !== online.lastInput) { ws.send(JSON.stringify({ t: 'i', b })); online.lastInput = b; }
+    if (game.t % 120 === 0) ws.send(JSON.stringify({ t: 'ping', c: performance.now() }));
+  }
+  if (online.endMsg && ++game.endT === 110) finishOnline();
+}
+
+function finishOnline() {
+  const e = online.endMsg, side = game.mySide;
+  const won = e.winner === side, draw = e.winner === -1;
+  const meF = game.match.fighters[side];
+  const st = e.stats?.[side] || { hits: 0, maxCombo: 0, specials: 0, blocked: 0, kos: 0 };
+  const r = fightReward('sedang', won, draw, meF.wins);
+  profile.record[won ? 'win' : draw ? 'draw' : 'lose']++;
+  profile.coins += r.coins;
+  const ups = addXp(profile, r.xp);
+  const before = divisionOf(profile.rank);
+  const d = e.delta[side];
+  profile.rank = e.verified[side] ? e.ranks[side] : Math.max(0, profile.rank + d);
+  const after = divisionOf(profile.rank);
+  trackMissions(profile, { wins: won ? 1 : 0, hits: st.hits, maxCombo: st.maxCombo, specials: st.specials, blocked: st.blocked, kos: st.kos });
+  save();
+  const how = e.how === 'putus' ? (won ? 'Lawan keluar dari pertandingan.' : 'Kamu terputus terlalu lama.') : e.how === 'menyerah' ? 'Ada yang menyerah.' : '';
+  const title = won ? 'Kamu menang!' : draw ? 'Seri!' : 'Kamu kalah!';
+  const sub = `Ranked online · Lawan: ${online.opponent?.name || '-'} (${online.opponent?.division || '-'})${how ? `. ${how}` : ''}`;
+  const list = [['Ronde menang', `${meF.wins}-${game.match.fighters[1 - side].wins}`], ['Pukulan kena', st.hits], ['Combo terpanjang', `${st.maxCombo} hit`],
+    ['XP', `+${r.xp}`], ['Koin', `+${r.coins}`], ['Poin rank', `${d >= 0 ? '+' : ''}${d} → ${profile.rank}${e.verified[side] ? '' : ' (tamu)'}`]];
+  closeOnline();
+  game.online = false;
+  showReward(title, sub, list, ups);
+  if (after.min > before.min) toast(`Naik divisi: ${after.name}!`);
+  else if (after.min < before.min) toast(`Turun divisi: ${after.name}`);
+}
 
 // ---------- Hasil & hadiah ----------
 async function finishMinigame() {
@@ -506,6 +661,7 @@ function showReward(title, sub, list, ups) {
 }
 
 function finishMode() {
+  let rankLine = null, toastLater = null;
   const m = game.match;
   const me = m.fighters[0];
   const mode = game.mode;
@@ -522,11 +678,22 @@ function finishMode() {
     ups = addXp(profile, r.xp);
     trackMissions(profile, { wins: won ? 1 : 0, hits: st.hits, maxCombo: st.maxCombo, specials: st.specials, blocked: st.blocked, kos: st.kos });
     title = won ? 'Kamu menang!' : draw ? 'Seri!' : 'Kamu kalah!';
+    if (mode.fightMode === 'ranked') {
+      const before = divisionOf(profile.rank);
+      const dr = botRankChange(profile.rank, mode.tier, won ? 1 : draw ? 0.5 : 0);
+      profile.rank += dr;
+      const after = divisionOf(profile.rank);
+      rankLine = ['Poin rank', `${dr >= 0 ? '+' : ''}${dr} → ${profile.rank}`];
+      if (after.min > before.min) toastLater = `Naik divisi: ${after.name}!`;
+      else if (after.min < before.min) toastLater = `Turun divisi: ${after.name}`;
+    }
     sub = `${mode.fightMode === 'ranked' ? 'Ranked (stats disamakan)' : 'Bebas'} · Lawan: ${m.fighters[1].def.name} LV ${m.fighters[1].def.level}`;
     list.push(['Ronde menang', `${me.wins}-${m.fighters[1].wins}`], ['Pukulan kena', st.hits], ['Combo terpanjang', `${st.maxCombo} hit`], ['XP', `+${r.xp}`], ['Koin', `+${r.coins}`]);
+    if (rankLine) list.push(rankLine);
   }
   save();
   showReward(title, sub, list, ups);
+  if (toastLater) toast(toastLater);
 }
 
 // ---------- Update ----------
@@ -562,6 +729,7 @@ function stepMinigame(hit) {
 
 function stepFight(hit) {
   const m = game.match;
+  if (game.online) { stepOnline(); return; }
   if (input.consume('Escape', 'KeyP')) { game.paused = !game.paused; sfx.blip(); }
   if (game.paused) {
     if (hit === 'resume' || input.consume('Enter')) game.paused = false;
@@ -654,7 +822,12 @@ function renderFightWorld() {
 function renderFightScreen(L) {
   const m = game.match;
   const [a, b] = m.fighters;
-  drawHUD(ctx, m, game.t, [a.def.name, b.def.name], L.w);
+  const tag = (i) => (game.online && game.mySide === i ? ' (KAMU)' : '');
+  drawHUD(ctx, m, game.t, [a.def.name + tag(0), b.def.name + tag(1)], L.w);
+  if (game.online) {
+    ctx.font = '700 12px system-ui, sans-serif'; ctx.fillStyle = online.ping > 150 ? '#ff7a7a' : '#7aff5a'; ctx.textAlign = 'right';
+    ctx.fillText(online.reconnecting ? 'Menyambung ulang...' : `ONLINE · ${online.ping} ms`, L.w - 10, L.h - 10);
+  }
   const cy = L.portrait ? 190 : 150;
   game.combo.forEach((c, i) => {
     if (!c) return;
@@ -682,9 +855,9 @@ function renderFightScreen(L) {
   }
   if (m.phase === 'matchEnd') {
     const w = m.result.winner;
-    const text = w === -1 ? 'SERI!' : w === 0 ? 'KAMU MENANG!' : 'KAMU KALAH!';
+    const text = w === -1 ? 'SERI!' : w === game.mySide ? 'KAMU MENANG!' : 'KAMU KALAH!';
     dim(Math.min(0.5, game.endT / 60));
-    banner(text, Math.min(0.8, game.endT / 110), w === 1 ? '#ff3b3b' : '#ffd23f', 90 * big, L);
+    banner(text, Math.min(0.8, game.endT / 110), w !== -1 && w !== game.mySide ? '#ff3b3b' : '#ffd23f', 90 * big, L);
   }
   if (game.paused) pauseMenu(L);
   if (!isTouch && m.phase !== 'matchEnd' && m.round === 1 && m.timer > (m.roundTime - 10) * 60) {

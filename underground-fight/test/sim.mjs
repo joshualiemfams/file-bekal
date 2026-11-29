@@ -164,4 +164,15 @@ assert.equal(rs.moves.punch.dmg, rw.moves.punch.dmg, 'damage sama di Ranked');
 assert.ok(playerDef(strong).hp > playerDef(weak).hp, 'mode Bebas tetap memakai stats');
 assert.equal(npcDef(NPCS[0], 80, { equal: true }).hp, rw.hp, 'NPC juga disamakan');
 
+// 11) Rank & divisi
+const { divisionOf, rankDelta, botRankChange, BOT_RANK_CAP } = await import('../js/rank.js');
+assert.equal(divisionOf(1000).name, 'Anak Gang');
+assert.equal(divisionOf(1460).name, 'Raja Wilayah');
+assert.ok(rankDelta(1000, 1400, 1) > rankDelta(1000, 1000, 1), 'menang lawan kuat lebih banyak');
+assert.ok(rankDelta(1400, 1000, 0) < rankDelta(1000, 1000, 0), 'kalah dari lawan lemah lebih rugi');
+let rp = 1000;
+for (let i = 0; i < 500; i++) rp += botRankChange(rp, 'sulit', 1);
+assert.equal(rp, BOT_RANK_CAP, 'lawan bot tidak bisa melewati batas');
+console.log(`Rank: 500x menang lawan bot sulit -> ${rp} (${divisionOf(rp).name})`);
+
 console.log('OK');

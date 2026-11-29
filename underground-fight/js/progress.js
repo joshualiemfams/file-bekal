@@ -3,6 +3,7 @@
 // Saat online (tahap 2) semua perhitungan ini pindah ke server agar tidak bisa dicurangi.
 import { BASE, STYLES, NPCS } from './fighters.js';
 import { composeLook, DEFAULT_EQUIP, STARTER_ITEMS, ITEMS, itemById } from './cosmetics.js';
+import { START_RANK } from './rank.js';
 
 export const MAX_LEVEL = 100;
 export const POINTS_PER_LEVEL = 2;
@@ -54,7 +55,7 @@ export function today() {
 export function newProfile({ name, style, skin, build }) {
   return {
     v: 1, name: name.slice(0, 14).toUpperCase(), style, skin, build,
-    level: 1, xp: 0, points: 0, coins: 200,
+    level: 1, xp: 0, points: 0, coins: 200, rank: START_RANK,
     stats: { tenaga: 0, darah: 0, kecepatan: 0, jurus: 0 },
     owned: [...STARTER_ITEMS], equip: { ...DEFAULT_EQUIP },
     record: { win: 0, lose: 0, draw: 0, trainings: 0 },
@@ -67,7 +68,9 @@ export function loadProfile() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const p = JSON.parse(raw);
-    return p && p.v === 1 ? p : null;
+    if (!p || p.v !== 1) return null;
+    if (typeof p.rank !== 'number') p.rank = START_RANK; // profil lama
+    return p;
   } catch { return null; }
 }
 

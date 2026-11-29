@@ -797,7 +797,11 @@ function bar(ctx, f, side, t, label, g) {
   // nama
   const nx = side === 0 ? x + 4 : x + W - 4;
   const name = (label || f.def.name) + (f.def.level ? `  LV ${f.def.level}` : '');
-  comicText(ctx, name, nx, y + H + g.nameSize * 0.85, g.nameSize, '#ffffff', side === 0 ? 'left' : 'right');
+  // perkecil nama panjang agar tidak menabrak bintang ronde
+  ctx.font = `${g.nameSize}px "Bangers", Impact, sans-serif`;
+  const room = W - 56;
+  const size = Math.max(10, Math.min(g.nameSize, g.nameSize * room / Math.max(1, ctx.measureText(name).width)));
+  comicText(ctx, name, nx, y + H + g.nameSize * 0.85, size, '#ffffff', side === 0 ? 'left' : 'right');
   // ronde menang
   for (let i = 0; i < 2; i++) {
     const cx = side === 0 ? x + W - 16 - i * 22 : x + 16 + i * 22;

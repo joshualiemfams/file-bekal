@@ -42,7 +42,7 @@ npm test
 
 Angka keseimbangan (dari `npm test`): satu sesi latihan tidak cukup untuk naik level; level 10 sekitar 38 kemenangan; level 100 kira-kira setahun bermain rutin.
 
-Catatan keadilan: di turnamen berhadiah nanti, stats semua peserta disamakan supaya hasil ditentukan skill.
+**Mode Tarung**: *Ranked* (stats disamakan, murni skill, memberi poin rank) dan *Bebas* (stats ikut dihitung). Divisi: Anak Gang → Jagoan Pasar (1100) → Preman Terminal (1250) → Raja Wilayah (1450) → Legenda Bawah Tanah (1700). Lawan bot hanya bisa membawa sampai 1449; dua divisi teratas hanya lewat Ranked online.
 
 ## Kontrol
 
@@ -83,7 +83,11 @@ js/audio.js     Efek suara sintetis (WebAudio)
 js/main.js      Markas (menu), tarung, minigame, kamera & tata letak portrait
 js/minigames.js Tiga minigame latihan
 js/leaderboard.js Papan skor mingguan (penyimpanan bersama di claude.ai, lokal di tempat lain)
-server.js       Server statis kecil (calon server multiplayer)
+js/rank.js      Poin rank (Elo) & divisi
+js/netcode.js   Format data online (dipakai HP dan server)
+js/config.js    Alamat server online
+server.js       Server statis kecil untuk menjalankan game di komputer
+server/         Server online: Cloudflare Worker + Durable Objects (matchmaking & pertandingan), skema Supabase
 test/sim.mjs    Tes engine, latihan, dan progres
 ```
 
@@ -93,7 +97,7 @@ test/sim.mjs    Tes engine, latihan, dan progres
 
 1. ✅ **Core game**: 3 gaya bertarung, arena underground, mode lawan bot
 1.5 ✅ **Progres**: latihan, level 1-100, stats, kosmetik, misi harian
-2. ⬜ **PvP online**: akun, progres disimpan di server, matchmaking 1v1 lewat WebSocket, mode ranked gratis
+2. 🔶 **PvP online**: matchmaking & pertandingan Ranked di server sudah jalan (uji lokal). Belum: login Google, deploy. Lihat `SETUP-ONLINE.md`.
 3. ⬜ **Sistem turnamen**: pendaftaran, bracket otomatis, check-in, replay, anti-cheat
 4. ⬜ **Pembayaran HTM & pencairan hadiah**: payment gateway resmi, KYC, batas usia 18+
 5. ⬜ **Siaran final live & Hall of Fame**
