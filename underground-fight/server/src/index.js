@@ -2,7 +2,7 @@
 export { Lobby } from './lobby.js';
 export { MatchRoom } from './match.js';
 export { TournamentRoom } from './tournament.js';
-import { schedule } from '../../js/tournament.js';
+import { schedule, CLASSES } from '../../js/tournament.js';
 import { verifyNotification, tournamentOfOrder } from './payments.js';
 
 function originAllowed(request, env) {
@@ -24,7 +24,8 @@ async function tournament(request, env, url) {
   if (request.method === 'OPTIONS') return cors(request, env, new Response(null, { status: 204 }));
   if (!originAllowed(request, env)) return new Response('Origin tidak diizinkan', { status: 403 });
   // id turnamen: jadwal saat ini; mode uji coba boleh memilih id sendiri
-  let id = schedule(Date.now()).id;
+  const cls = CLASSES[url.searchParams.get('class')] || CLASSES.kecil;
+  let id = schedule(Date.now(), cls).id;
   const asked = url.searchParams.get('id');
   if (asked && env.TOURNAMENT_DEV === '1' && /^[A-Za-z0-9-]{1,40}$/.test(asked)) id = asked;
   // hasil pertandingan hanya boleh dari server sendiri (MatchRoom), bukan dari luar
@@ -51,7 +52,7 @@ async function midtransWebhook(request, env) {
 async function admin(request, env, url) {
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
   if (!env.ADMIN_TOKEN || token.length < 16 || token !== env.ADMIN_TOKEN) return new Response('Tidak diizinkan', { status: 401 });
-  const id = url.searchParams.get('id') || schedule(Date.now()).id;
+  const id = url.searchParams.get('id') || schedule(Date.now(), CLASSES[url.searchParams.get('class')] || CLASSES.kecil).id;
   if (!/^[A-Za-z0-9-]{1,40}$/.test(id)) return new Response('id tidak valid', { status: 400 });
   const path = url.pathname === '/admin/tournament' ? '/admin/state' : url.pathname === '/admin/mark' ? '/admin/mark' : null;
   if (!path) return new Response('Tidak ditemukan', { status: 404 });

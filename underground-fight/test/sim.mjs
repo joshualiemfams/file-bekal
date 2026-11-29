@@ -179,9 +179,14 @@ console.log(`Rank: 500x menang lawan bot sulit -> ${rp} (${divisionOf(rp).name})
 // 12) Turnamen: jadwal, bracket, juara 3, hadiah
 const T = await import('../js/tournament.js');
 const sch = T.schedule(Date.UTC(2026, 11, 1, 12, 50)); // 1 Des 19.50 WIB (masa check-in)
-assert.equal(sch.id, '2026-12-01'); assert.equal(sch.phase, 'checkin');
+assert.equal(sch.id, 'kecil-2026-12-01'); assert.equal(sch.phase, 'checkin');
 assert.equal(T.schedule(Date.UTC(2026, 11, 1, 2, 0)).phase, 'registration');
-assert.equal(T.schedule(Date.UTC(2026, 11, 2, 2, 0)).id, '2026-12-03', 'turnamen berikutnya 2 hari kemudian');
+assert.equal(T.schedule(Date.UTC(2026, 11, 2, 2, 0)).id, 'kecil-2026-12-03', 'kelas kecil: 2 hari kemudian');
+const sb = T.schedule(Date.UTC(2026, 11, 5, 13, 0), T.CLASSES.besar); // Sabtu 5 Des 20.00 WIB
+assert.equal(sb.id, 'besar-2026-12-05'); assert.equal(sb.phase, 'registration');
+assert.equal(T.schedule(Date.UTC(2026, 11, 6, 2, 0), T.CLASSES.besar).id, 'besar-2026-12-12', 'kelas besar: seminggu sekali');
+assert.equal(T.classOf('kecil-2026-12-01').slots, 16); assert.equal(T.classOf('besar-2026-12-05').slots, 32);
+const ek = T.economics(10, T.CLASSES.kecil); assert.equal(ek.margin, 45000); assert.equal(ek.breakEven, 7);
 assert.equal(T.schedule(Date.UTC(2026, 11, 1, 14, 0)).phase, 'started');
 assert.deepEqual(T.seedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
 const eco = T.economics(32); assert.equal(eco.margin, 250000); assert.equal(eco.breakEven, 16);

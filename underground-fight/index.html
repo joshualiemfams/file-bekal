@@ -93,8 +93,9 @@
         </div>
 
         <div class="tab-panel" data-panel="turnamen" hidden>
-          <h2>Underground Fight Night <small id="tnId"></small></h2>
-          <p class="hint">Turnamen gugur setiap 2 hari, pukul 20.00 WIB. Mode Ranked: stats semua peserta disamakan.</p>
+          <div id="tnClass" class="chips"></div>
+          <h2><span id="tnTitle">Fight Night</span> <small id="tnId"></small></h2>
+          <p id="tnHint" class="hint"></p>
           <div id="tnPrizes" class="prizes"></div>
           <p id="tnWhen" class="lead"></p>
           <p id="tnSlots" class="hint"></p>
@@ -130,17 +131,7 @@
           <ul id="tnLog" class="champs"></ul>
           <details class="rules">
             <summary>Aturan turnamen</summary>
-            <ol>
-              <li>HTM Rp15.000, slot 32 orang. Hadiah tetap: juara 1 Rp100.000, juara 2 Rp80.000, juara 3 Rp50.000.</li>
-              <li>Minimal 18 peserta. Kalau kurang, turnamen dibatalkan dan HTM dikembalikan penuh.</li>
-              <li>Pendaftaran dibuka 24 jam sebelum mulai. Check-in wajib di 15 menit terakhir; yang tidak check-in tidak ikut bracket dan HTM tidak dikembalikan.</li>
-              <li>Sistem gugur, best of 3 ronde, ada perebutan juara 3. Stats semua peserta disamakan.</li>
-              <li>Tidak masuk arena dalam 2 menit saat dipanggil = kalah WO. Koneksi putus lebih dari 10 detik = kalah.</li>
-              <li>Peserta menyatakan berusia 18 tahun ke atas saat mendaftar. Tidak perlu upload KTP.</li>
-              <li>Hadiah dikirim ke e-wallet atau rekening pemenang dalam 1x24 jam setelah data pencairan diisi. Nama pemilik akun dicocokkan otomatis. Pajak hadiah ditanggung penyelenggara: pemenang menerima hadiah utuh.</li>
-              <li>Satu orang satu akun. Joki, akun ganda, atau sengaja mengalah = diskualifikasi tanpa pengembalian HTM.</li>
-              <li>Tidak ada taruhan dalam bentuk apa pun.</li>
-            </ol>
+            <ol id="tnRules"></ol>
           </details>
         </div>
 

@@ -1,7 +1,7 @@
 // TournamentRoom: satu turnamen Underground Fight Night (satu Durable Object per tanggal).
 // Pendaftaran -> check-in -> bracket otomatis -> tiap pertandingan dijalankan MatchRoom -> juara & hadiah.
 import { DurableObject } from 'cloudflare:workers';
-import { TOURNEY, schedule, buildBracket, reportResult, allMatches, findMatch, isFinished, payouts, standings, roundName } from '../../js/tournament.js';
+import { classOf, schedule, buildBracket, reportResult, allMatches, findMatch, isFinished, payouts, standings, roundName } from '../../js/tournament.js';
 import { identify } from './identity.js';
 import { midtransEnabled, createQrisCharge, makeOrderId, paymentOutcome } from './payments.js';
 
@@ -16,8 +16,12 @@ export class TournamentRoom extends DurableObject {
     });
   }
 
+  // konfigurasi kelas (kecil/besar) dari awalan id turnamen
+  C() { return classOf(this.state?.id); }
+
   cfg() {
-    return { ...TOURNEY, minPlayers: this.dev ? Number(this.env.TOURNAMENT_MIN || 2) : TOURNEY.minPlayers };
+    const c = this.C();
+    return { ...c, minPlayers: this.dev ? Number(this.env.TOURNAMENT_MIN || 2) : c.minPlayers };
   }
 
   async save() { await this.ctx.storage.put('state', this.state); }
@@ -29,7 +33,7 @@ export class TournamentRoom extends DurableObject {
   phase() {
     if (this.state.status !== 'open') return this.state.status;
     if (this.dev) return 'registration+checkin';
-    const s = schedule(Date.now());
+    const s = schedule(Date.now(), this.C());
     return s.id === this.state.id ? s.phase : 'closed';
   }
 
@@ -80,7 +84,7 @@ export class TournamentRoom extends DurableObject {
     const entries = Object.values(this.state.entries);
     if (who.uid && entries.some((e) => e.uid === who.uid)) throw new Error('Akun ini sudah terdaftar.');
     // slot dihitung dari yang sudah lunas + yang sedang dalam batas waktu bayar
-    if (entries.length >= TOURNEY.slots) throw new Error('Slot penuh.');
+    if (entries.length >= this.C().slots) throw new Error('Slot penuh.');
     const free = this.dev && this.env.TOURNAMENT_DEV_FREE === '1';
     if (!free && !midtransEnabled(this.env)) throw new Error('Pembayaran HTM belum aktif. Coba lagi nanti.');
     const entryId = crypto.randomUUID();
@@ -90,7 +94,7 @@ export class TournamentRoom extends DurableObject {
     };
     if (!free) {
       const orderId = makeOrderId(this.state.id, entryId);
-      entry.payment = await createQrisCharge(this.env, { orderId, amount: TOURNEY.fee, name: entry.name, tournamentId: this.state.id });
+      entry.payment = await createQrisCharge(this.env, { orderId, amount: this.C().fee, name: entry.name, tournamentId: this.state.id });
       this.state.orders = { ...(this.state.orders || {}), [orderId]: entryId };
     }
     this.state.entries[entryId] = entry;
@@ -118,7 +122,7 @@ export class TournamentRoom extends DurableObject {
       if (outcome === 'paid') { this.state.strayPayments = [...(this.state.strayPayments || []), { orderId: n.order_id, at: Date.now() }]; await this.save(); }
       return { ok: true };
     }
-    if (Number(n.gross_amount) !== TOURNEY.fee) return { ok: false, reason: 'nominal tidak cocok' };
+    if (Number(n.gross_amount) !== this.C().fee) return { ok: false, reason: 'nominal tidak cocok' };
     if (outcome === 'paid' && !e.paid) {
       e.paid = true; e.paidAt = Date.now(); e.payment.transactionId = n.transaction_id || null;
       this.log(`${e.name} terdaftar (HTM lunas).`);
@@ -190,7 +194,7 @@ export class TournamentRoom extends DurableObject {
 
   async scheduleStart() {
     if (this.dev) return;
-    const s = schedule(Date.now());
+    const s = schedule(Date.now(), this.C());
     if (s.id !== this.state.id) return;
     const cur = await this.ctx.storage.getAlarm();
     if (!cur) await this.ctx.storage.setAlarm(s.start);
@@ -211,7 +215,7 @@ export class TournamentRoom extends DurableObject {
     if (players.length < cfg.minPlayers) {
       this.state.status = 'cancelled';
       // semua yang sudah bayar dikembalikan penuh (termasuk yang tidak check-in)
-      this.state.refunds = Object.entries(this.state.entries).filter(([, e]) => e.paid).map(([id, e]) => ({ entryId: id, name: e.name, uid: e.uid, amount: TOURNEY.fee, orderId: e.payment?.orderId || null, transactionId: e.payment?.transactionId || null, status: 'perlu dikembalikan' }));
+      this.state.refunds = Object.entries(this.state.entries).filter(([, e]) => e.paid).map(([id, e]) => ({ entryId: id, name: e.name, uid: e.uid, amount: this.C().fee, orderId: e.payment?.orderId || null, transactionId: e.payment?.transactionId || null, status: 'perlu dikembalikan' }));
       this.log(`Dibatalkan: hanya ${players.length} peserta check-in (minimal ${cfg.minPlayers}). HTM dikembalikan.`);
       await this.save();
       this.broadcast();
@@ -237,7 +241,7 @@ export class TournamentRoom extends DurableObject {
     const stub = this.env.MATCH.get(this.env.MATCH.idFromName(matchId));
     await stub.fetch('https://match/init', {
       method: 'POST',
-      body: JSON.stringify({ matchId, players, joinTimeoutMs: (this.dev && this.env.TOURNAMENT_NOSHOW ? Number(this.env.TOURNAMENT_NOSHOW) : TOURNEY.noShowSeconds) * 1000, tournament: { id: this.state.id, match: m.id, entries } }),
+      body: JSON.stringify({ matchId, players, joinTimeoutMs: (this.dev && this.env.TOURNAMENT_NOSHOW ? Number(this.env.TOURNAMENT_NOSHOW) : this.C().noShowSeconds) * 1000, tournament: { id: this.state.id, match: m.id, entries } }),
     });
     m.status = 'live';
     m.live = { matchId, keys: { [entries[0]]: keys[0], [entries[1]]: keys[1] } };
@@ -256,7 +260,7 @@ export class TournamentRoom extends DurableObject {
     this.log(`${m.id === 'BRONZE' ? 'Perebutan juara 3' : roundName(b.rounds[m.round].length)}: ${name(winnerEntry)} menang${how === 'wo' ? ' (WO)' : ''}.`);
     if (isFinished(b)) {
       this.state.status = 'done';
-      this.state.payouts = payouts(b).map((p) => ({ ...p, name: name(p.id), uid: this.state.entries[p.id]?.uid || null, status: 'menunggu data pencairan' }));
+      this.state.payouts = payouts(b, this.C()).map((p) => ({ ...p, name: name(p.id), uid: this.state.entries[p.id]?.uid || null, status: 'menunggu data pencairan' }));
       this.log(`Selesai. Juara: ${this.state.payouts.map((p) => `${p.place}. ${p.name}`).join(', ')}.`);
     }
     await this.save();
@@ -272,15 +276,15 @@ export class TournamentRoom extends DurableObject {
 
   // ---------- data untuk HP ----------
   info(entryId) {
-    const st = this.state, s = schedule(Date.now());
+    const st = this.state, s = schedule(Date.now(), this.C());
     const entries = Object.values(st.entries);
     const name = (id) => st.entries[id]?.name || null;
     const b = st.bracket;
     const me = entryId && st.entries[entryId];
     return {
-      id: st.id, status: st.status, phase: this.phase(), dev: this.dev,
+      id: st.id, cls: this.C().id, name: this.C().name, when: this.C().when, status: st.status, phase: this.phase(), dev: this.dev,
       start: s.id === st.id ? s.start : null, checkinOpen: s.id === st.id ? s.checkinOpen : null, regOpen: s.id === st.id ? s.regOpen : null,
-      fee: TOURNEY.fee, prizes: TOURNEY.prizes, slots: TOURNEY.slots, minPlayers: this.cfg().minPlayers,
+      fee: this.C().fee, prizes: this.C().prizes, slots: this.C().slots, minPlayers: this.cfg().minPlayers,
       registered: entries.filter((e) => e.paid).length, pending: entries.filter((e) => !e.paid).length, checkedIn: entries.filter((e) => e.checkedIn).length,
       players: entries.filter((e) => e.paid).map((e) => ({ name: e.name, rank: e.rank, checkedIn: e.checkedIn })),
       bracket: b && {

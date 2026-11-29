@@ -1,21 +1,33 @@
-// Turnamen "Underground Fight Night": tiap 2 hari, gugur (single elimination), perebutan juara 3.
+// Turnamen "Underground Fight Night" (kelas Kecil & Besar): gugur (single elimination), perebutan juara 3.
 // Logika murni (tanpa DOM, tanpa jaringan): dipakai server dan HP.
 
 const HOUR = 3600 * 1000;
 const WIB = 7 * HOUR;
 
-export const TOURNEY = {
-  fee: 15000,                       // HTM (Rp)
-  prizes: [100000, 80000, 50000],   // juara 1, 2, 3 (Rp), tetap, diumumkan sebelum pendaftaran
-  slots: 32,
-  minPlayers: 18,                   // kurang dari ini: dibatalkan, HTM dikembalikan penuh (titik impas 16)
-  everyHours: 48,
-  startHourWIB: 20,                 // mulai 20.00 WIB
-  anchor: Date.UTC(2026, 11, 1, 20, 0) - WIB, // Selasa 1 Des 2026 20.00 WIB (turnamen pertama)
-  regOpenHours: 24,                 // pendaftaran dibuka 24 jam sebelum mulai
-  checkinMinutes: 15,               // check-in 15 menit terakhir sebelum mulai
-  noShowSeconds: 120,               // tidak masuk arena dalam 2 menit = kalah WO
+const BASE = {
+  fee: 15000,             // HTM (Rp)
+  regOpenHours: 24,       // pendaftaran dibuka 24 jam sebelum mulai
+  checkinMinutes: 15,     // check-in 15 menit terakhir sebelum mulai
+  noShowSeconds: 120,     // tidak masuk arena dalam 2 menit = kalah WO
 };
+
+// Dua kelas turnamen. Hadiah tetap, diumumkan sebelum pendaftaran.
+// Kurang dari minPlayers yang check-in: dibatalkan, HTM dikembalikan penuh.
+export const CLASSES = {
+  kecil: {
+    ...BASE, id: 'kecil', name: 'Fight Night Kecil', when: 'Setiap 2 hari, 20.00 WIB',
+    prizes: [60000, 30000, 15000], slots: 16, minPlayers: 8,           // titik impas 7 peserta
+    everyHours: 48, anchor: Date.UTC(2026, 11, 1, 20, 0) - WIB,        // Selasa 1 Des 2026 20.00 WIB
+  },
+  besar: {
+    ...BASE, id: 'besar', name: 'Fight Night Besar', when: 'Setiap Sabtu, 21.00 WIB',
+    prizes: [100000, 80000, 50000], slots: 32, minPlayers: 18,         // titik impas 16 peserta
+    everyHours: 168, anchor: Date.UTC(2026, 11, 5, 21, 0) - WIB,       // Sabtu 5 Des 2026 21.00 WIB
+  },
+};
+
+export const TOURNEY = CLASSES.besar; // nilai bawaan lama
+export const classOf = (id) => CLASSES[String(id).split('-')[0]] || CLASSES.kecil;
 
 export const rupiah = (n) => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
@@ -25,7 +37,7 @@ function idFor(start) {
 }
 
 // Turnamen yang relevan saat ini: yang sedang berjalan (maks. 3 jam setelah mulai) atau yang berikutnya.
-export function schedule(now = Date.now(), cfg = TOURNEY) {
+export function schedule(now = Date.now(), cfg = CLASSES.kecil) {
   const period = cfg.everyHours * HOUR;
   let k = Math.ceil((now - cfg.anchor - 3 * HOUR) / period);
   if (k < 0) k = 0;
@@ -37,7 +49,7 @@ export function schedule(now = Date.now(), cfg = TOURNEY) {
   else if (now < checkinOpen) phase = 'registration';
   else if (now < start) phase = 'checkin';
   else phase = 'started';
-  return { id: idFor(start), number: k + 1, start, regOpen, checkinOpen, phase };
+  return { id: `${cfg.id}-${idFor(start)}`, cls: cfg.id, number: k + 1, start, regOpen, checkinOpen, phase };
 }
 
 export function economics(players, cfg = TOURNEY) {

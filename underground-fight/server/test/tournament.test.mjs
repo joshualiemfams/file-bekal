@@ -5,10 +5,13 @@ import assert from 'node:assert/strict';
 import { RemoteMatch, packInput } from '../../js/netcode.js';
 import { buildFighterDef } from '../../js/progress.js';
 import { createBot, botInput } from '../../js/ai.js';
+import { CLASSES } from '../../js/tournament.js';
 
 const HTTP = process.env.SERVER_HTTP || 'http://localhost:8787';
 const WS = HTTP.replace(/^http/, 'ws');
-const TID = 'uji-' + Date.now().toString(36);
+const CLS = CLASSES[process.env.TCLASS || 'besar'];
+const N = Number(process.env.N || 8);
+const TID = `${CLS.id}-uji-` + Date.now().toString(36);
 const api = async (path, body) => {
   const r = await fetch(`${HTTP}/tournament${path}?id=${TID}`, body ? { method: 'POST', body: JSON.stringify(body) } : {});
   return r.json();
@@ -51,9 +54,9 @@ async function player(i, opts = {}) {
 }
 
 const t0 = Date.now();
-const players = await Promise.all(Array.from({ length: 8 }, (_, i) => player(i, { noShow: i === 2 })));
+const players = await Promise.all(Array.from({ length: N }, (_, i) => player(i, { noShow: i === 2 })));
 let info = await api('');
-assert.equal(info.registered, 8); assert.equal(info.checkedIn, 8); assert.equal(info.status, 'open');
+assert.equal(info.registered, N); assert.equal(info.checkedIn, N); assert.equal(info.status, 'open');
 const st = await api('/dev/start', {});
 assert.equal(st.status, 'running');
 
@@ -63,7 +66,7 @@ for (let i = 0; i < 400; i++) {
   await new Promise((r) => setTimeout(r, 1500));
 }
 assert.equal(info.status, 'done', 'turnamen selesai');
-assert.deepEqual(info.payouts.map((p) => p.amount), [100000, 80000, 50000]);
+assert.deepEqual(info.payouts.map((p) => p.amount), CLS.prizes);
 assert.ok(info.payouts.every((p) => p.status === 'menunggu data pencairan'));
 // juara 1 mengisi e-wallet (tanpa KTP); pemain lain tidak bisa mengisi untuk juara
 const champ = players.find((p) => p.name === info.payouts[0].name);
@@ -75,11 +78,11 @@ assert.equal(info.payouts[0].status, 'diproses');
 assert.ok(!JSON.stringify(info).includes('081234567890'), 'nomor e-wallet tidak bocor ke info publik');
 assert.equal(new Set(info.standings.map((s) => s.name)).size, 3);
 const qf = info.bracket.rounds[0].matches;
-const noShowMatch = qf.find((m) => m.a === 'BOT 2' || m.b === 'BOT 2');
+const noShowMatch = info.bracket.rounds.flatMap((r) => r.matches).find((m) => (m.a === 'BOT 2' || m.b === 'BOT 2') && m.how !== 'bye');
 assert.equal(noShowMatch.how, 'wo', 'pemain yang tidak hadir kalah WO');
 assert.notEqual(noShowMatch.winner, 'BOT 2');
 assert.ok(info.bracket.bronze.status === 'done', 'perebutan juara 3 dimainkan');
-console.log(`Turnamen 8 pemain selesai dalam ${((Date.now() - t0) / 1000).toFixed(0)} dtk`);
+console.log(`${CLS.name}, ${N} pemain, selesai dalam ${((Date.now() - t0) / 1000).toFixed(0)} dtk`);
 for (const r of info.bracket.rounds) console.log(`  ${r.name}: ${r.matches.map((m) => `${m.a} vs ${m.b} -> ${m.winner}${m.how === 'wo' ? ' (WO)' : ''}`).join(' | ')}`);
 console.log(`  Perebutan juara 3: ${info.bracket.bronze.a} vs ${info.bracket.bronze.b} -> ${info.bracket.bronze.winner}`);
 console.log(`  Juara: ${info.payouts.map((p) => `${p.place}. ${p.name} Rp${p.amount.toLocaleString('id-ID')} (${p.status})`).join(', ')}`);

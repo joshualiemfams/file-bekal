@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 const HTTP = 'http://localhost:8787';
-const TID = 'bayar-' + Date.now().toString(36);
+const TID = 'kecil-bayar-' + Date.now().toString(36);
 const KEY = 'uji-kunci-server';
 const post = (path, body, headers = {}) => fetch(`${HTTP}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
 const info = async (entry) => (await fetch(`${HTTP}/tournament?id=${TID}${entry ? `&entry=${entry}` : ''}`)).json();

@@ -68,14 +68,23 @@ Tes otomatis dua pemain bot: `cd server && npm test` (server lokal harus sedang 
 
 ## Fight Night (turnamen berhadiah)
 
-- Jadwal: setiap 2 hari pukul 20.00 WIB (mulai Selasa 1 Desember 2026), atur di `js/tournament.js` (`TOURNEY`).
-- HTM Rp15.000, 32 slot, hadiah tetap Rp100.000 / Rp80.000 / Rp50.000, minimal 18 peserta.
-  Titik impas 16 peserta (belum termasuk biaya QRIS); 18 peserta = sisa Rp40.000, 32 peserta = sisa Rp250.000 per turnamen.
+Dua kelas, diatur di `js/tournament.js` (`CLASSES`):
+
+| | Kecil | Besar |
+|---|---|---|
+| Jadwal | Setiap 2 hari 20.00 WIB (mulai Selasa 1 Des 2026) | Setiap Sabtu 21.00 WIB (mulai 5 Des 2026) |
+| HTM / slot / minimal | Rp15.000 / 16 / 8 | Rp15.000 / 32 / 18 |
+| Hadiah | Rp60.000 / Rp30.000 / Rp15.000 | Rp100.000 / Rp80.000 / Rp50.000 |
+| Titik impas | 7 peserta | 16 peserta |
+| Sisa (belum biaya QRIS) | 8 peserta Rp15.000 · 10 peserta Rp45.000 · 16 peserta Rp135.000 | 18 peserta Rp40.000 · 32 peserta Rp250.000 |
+
+Id turnamen = `<kelas>-<tanggal>`, mis. `kecil-2026-12-01`. API memakai `?class=kecil|besar`; admin memakai `?id=kecil-2026-12-01`.
+
 - Alur: daftar (24 jam sebelum mulai) → bayar → check-in (15 menit terakhir) → bracket otomatis berdasarkan poin rank →
   peserta dipanggil ke arena → tidak hadir 2 menit = WO → final + perebutan juara 3 → pemenang mengisi e-wallet/rekening → hadiah dikirim.
-- Kurang dari 18 peserta yang check-in: turnamen batal, semua HTM tercatat untuk dikembalikan.
+- Kurang dari minimal peserta yang check-in: turnamen batal, semua HTM tercatat untuk dikembalikan.
 - Uji coba lokal: `server/.dev.vars` berisi `TOURNAMENT_DEV=1` dan `TOURNAMENT_DEV_FREE=1` (tamu boleh daftar, HTM dianggap lunas, minimal 2 peserta, WO 5 detik).
-  Mulai manual: `curl -X POST localhost:8787/tournament/dev/start -d '{}'`. Tes otomatis 8 pemain: `node test/tournament.test.mjs`.
+  Mulai manual: `curl -X POST 'localhost:8787/tournament/dev/start?class=kecil' -d '{}'`. Tes otomatis: `node test/tournament.test.mjs` (kelas Besar, 8 pemain) atau `TCLASS=kecil N=10 node test/tournament.test.mjs`.
   **Jangan aktifkan `TOURNAMENT_DEV` di server produksi.**
 
 ### Pembayaran HTM: Midtrans (QRIS) — sudah terpasang di kode
@@ -96,11 +105,11 @@ Langkah Anda:
 Admin (hadiah & refund dikirim manual dari m-banking/e-wallet, lalu ditandai):
 ```bash
 # lihat peserta, data pencairan pemenang, dan daftar refund
-curl -H "Authorization: Bearer $ADMIN_TOKEN" https://<server>/admin/tournament?id=2026-12-01
+curl -H "Authorization: Bearer $ADMIN_TOKEN" https://<server>/admin/tournament?id=kecil-2026-12-01
 # tandai hadiah juara 1 sudah dikirim
-curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"kind":"payout","place":1}' https://<server>/admin/mark?id=2026-12-01
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"kind":"payout","place":1}' https://<server>/admin/mark?id=kecil-2026-12-01
 # tandai refund sudah dikembalikan
-curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"kind":"refund","entryId":"..."}' https://<server>/admin/mark?id=2026-12-01
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"kind":"refund","entryId":"..."}' https://<server>/admin/mark?id=kecil-2026-12-01
 ```
 
 Uji lokal pembayaran (Midtrans tiruan): jalankan `node test/mock-midtrans.mjs`, isi `.dev.vars` dengan
