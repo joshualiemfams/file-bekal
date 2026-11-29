@@ -790,15 +790,53 @@ function renderTurnamen() {
   // juara & hadiah
   $('tnStandings').replaceChildren(...(i?.payouts ? [el('ul', { class: 'champs' }, ...i.payouts.map((p) =>
     el('li', {}, el('span', {}, `Juara ${p.place}: ${p.name}`), el('b', {}, `${rupiah(p.amount)} · ${p.status}`))))] : []));
-  // bracket
-  const me = you?.name;
-  const card = (m) => el('div', { class: `m${me && (m.a === me || m.b === me) ? ' me' : ''}` },
-    el('span', { class: m.winner && m.winner === m.a ? 'w' : '' }, m.a || (m.how === 'bye' || m.how === 'kosong' ? '-' : '?')),
-    el('span', { class: m.status === 'live' ? 'live' : '' }, m.status === 'live' ? 'LIVE' : m.how === 'wo' ? 'WO' : 'vs'),
-    el('span', { class: m.winner && m.winner === m.b ? 'w' : '' }, m.b || (m.how === 'bye' || m.how === 'kosong' ? '-' : '?')));
-  const rounds = i?.bracket ? [...i.bracket.rounds.map((r) => [r.name, r.matches.filter((m) => m.how !== 'kosong')]), ...(i.bracket.bronze ? [['Perebutan juara 3', [i.bracket.bronze]]] : [])] : [];
-  $('tnBracket').replaceChildren(...rounds.map(([name, ms]) => el('div', {}, el('h3', {}, name), ...ms.map(card))));
+  $('tnBracket').replaceChildren(tnBracketView(i, you?.name));
   $('tnLog').replaceChildren(...(i?.log || []).slice().reverse().map((l) => el('li', {}, el('span', {}, l.text))));
+}
+
+// ---------- Bagan turnamen ----------
+// Kolom per babak + garis penghubung; final, juara, dan perebutan juara 3 di kanan.
+function tnMatchBox(m, me, extra = '') {
+  const pending = (n) => n || (m.how === 'bye' ? 'bye' : m.how === 'kosong' ? '-' : 'menunggu');
+  const row = (n) => el('div', { class: `bm-p${m.winner && m.winner === n ? ' w' : ''}${m.winner && n && m.winner !== n ? ' l' : ''}${!n ? ' tbd' : ''}` },
+    el('span', {}, pending(n)), m.winner && m.winner === n ? el('b', {}, m.how === 'wo' ? 'WO' : '✓') : '');
+  const mine = me && (m.a === me || m.b === me);
+  return el('div', { class: `bm${mine ? ' me' : ''}${m.status === 'live' ? ' live' : ''}${extra}` },
+    m.status === 'live' ? el('i', { class: 'bm-live' }, 'LIVE') : '', row(m.a), row(m.b));
+}
+
+function tnBracketView(i, me) {
+  if (!i?.bracket) {
+    const players = i?.players || [];
+    return el('div', { class: 'bracket-wait' },
+      el('h3', {}, 'Bagan'),
+      el('p', { class: 'hint' }, players.length
+        ? 'Bagan dibuat otomatis saat turnamen dimulai, unggulan berdasarkan poin rank. Peserta terdaftar:'
+        : 'Bagan dibuat otomatis saat turnamen dimulai. Belum ada peserta.'),
+      players.length ? el('ol', { class: 'plist' }, ...[...players].sort((a, b) => b.rank - a.rank)
+        .map((p) => el('li', { class: p.name === me ? 'me' : '' }, el('span', {}, p.name), el('small', {}, `${divisionOf(p.rank).name}${p.checkedIn ? ' · check-in ✓' : ''}`)))) : '');
+  }
+  const R = i.bracket.rounds;
+  const last = R.length - 1;
+  const cols = R.map((r, ri) => {
+    const ms = r.matches;
+    let body;
+    if (ri === last) body = [tnMatchBox(ms[0], me, ' final')];
+    else {
+      body = [];
+      for (let k = 0; k < ms.length; k += 2) body.push(el('div', { class: 'bpair' }, tnMatchBox(ms[k], me), tnMatchBox(ms[k + 1], me)));
+    }
+    return el('div', { class: `bcol${ri === 0 ? ' first' : ''}${ri === last ? ' last' : ''}` }, el('h3', {}, r.name), el('div', { class: 'bcol-body' }, ...body));
+  });
+  const final = R[last].matches[0];
+  const champ = el('div', { class: 'bcol champ' }, el('h3', {}, 'Juara'), el('div', { class: 'bcol-body' },
+    el('div', { class: `bchamp${final.winner ? ' won' : ''}` }, el('span', { class: 'trophy', 'aria-hidden': 'true' }, '🏆'), el('b', {}, final.winner || '?'))));
+  const bronze = i.bracket.bronze;
+  const tree = el('div', { class: 'btree', style: `--rows:${R[0].matches.length}` }, ...cols, champ);
+  return el('div', { class: 'bracket-wrap' },
+    el('div', { class: 'bscroll' }, tree),
+    bronze ? el('div', { class: 'bronze' }, el('h3', {}, 'Perebutan juara 3'), tnMatchBox(bronze, me, ' bronzem')) : '',
+    el('p', { class: 'hint small' }, 'Geser bagan ke samping untuk melihat semua babak.'));
 }
 
 function tnPayTick() {
