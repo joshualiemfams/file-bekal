@@ -153,4 +153,15 @@ res = await lb.submit('combo', 8000, { name: 'SAYA', level: 2 });
 assert.equal(res.rank, 1, 'skor tertinggi jadi nomor 1');
 assert.equal(lb.rows('combo', 'previous')[0].name, 'B', 'juara minggu lalu tercatat');
 
+// 10) Mode Ranked: stats disamakan
+const strong = newProfile({ name: 'kuat', style: 'tinju', skin: '#fff', build: 'normal' });
+addXp(strong, 5_000_000);
+for (let i = 0; i < 60; i++) { allocate(strong, 'tenaga', 1); allocate(strong, 'darah', 1); }
+const weak = newProfile({ name: 'lemah', style: 'tinju', skin: '#fff', build: 'normal' });
+const rs = playerDef(strong, { equal: true }), rw = playerDef(weak, { equal: true });
+assert.equal(rs.hp, rw.hp, 'darah sama di Ranked');
+assert.equal(rs.moves.punch.dmg, rw.moves.punch.dmg, 'damage sama di Ranked');
+assert.ok(playerDef(strong).hp > playerDef(weak).hp, 'mode Bebas tetap memakai stats');
+assert.equal(npcDef(NPCS[0], 80, { equal: true }).hp, rw.hp, 'NPC juga disamakan');
+
 console.log('OK');

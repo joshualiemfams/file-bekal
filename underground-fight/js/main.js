@@ -110,7 +110,7 @@ let profile = loadProfile();
 const game = {
   scene: 'menu', t: 0, match: null, bot: null, fx: new FX(), paused: false, endT: 0, fightT: -1,
   combo: [null, null], mode: null, // mode: {type:'fight'|'training', npc, tier, kind, bonus}
-  tab: 'tarung', npcId: 'jago', tierId: 'sedang', slot: 'atasan', board: 'combo', mg: null, prevAct: {},
+  tab: 'tarung', npcId: 'jago', tierId: 'sedang', fightMode: 'ranked', slot: 'atasan', board: 'combo', mg: null, prevAct: {},
 };
 
 function save() { if (profile) saveProfile(profile); }
@@ -259,6 +259,11 @@ function npcLevel(tier) {
   return Math.max(1, Math.min(MAX_LEVEL, profile.level + t.offset));
 }
 
+const FIGHT_MODES = [
+  { id: 'ranked', name: 'Ranked', desc: 'Stats semua petarung disamakan. Menang murni karena skill. Mode ini yang dipakai untuk peringkat online nanti.' },
+  { id: 'bebas', name: 'Bebas', desc: 'Stats hasil naik level ikut dihitung. Petarung level tinggi lebih kuat.' },
+];
+
 function renderTarung() {
   const lv = npcLevel(game.tierId);
   $('npcList').replaceChildren(...NPCS.map((n) => {
@@ -272,6 +277,12 @@ function renderTarung() {
     b.onclick = () => { game.tierId = t.id; sfx.blip(); renderHub(); };
     return b;
   }));
+  $('fightModeList').replaceChildren(...FIGHT_MODES.map((fm) => {
+    const b = el('button', { type: 'button', class: game.fightMode === fm.id ? 'on' : '' }, fm.name);
+    b.onclick = () => { game.fightMode = fm.id; sfx.blip(); renderHub(); };
+    return b;
+  }));
+  $('fightModeInfo').textContent = FIGHT_MODES.find((fm) => fm.id === game.fightMode).desc;
   const t = TIERS.find((x) => x.id === game.tierId);
   $('tierInfo').textContent = `Lawan level ${lv}. Menang: +${t.xpWin} XP, +${t.coinWin} koin. Kalah: +${t.xpLose} XP, +${t.coinLose} koin.`;
 }
@@ -436,7 +447,8 @@ function startMode(mode) {
     return;
   } else {
     const npc = NPCS.find((n) => n.id === mode.npc);
-    game.match = new Match(me, npcDef(npc, npcLevel(mode.tier)));
+    const equal = mode.fightMode === 'ranked';
+    game.match = new Match(equal ? playerDef(profile, { equal }) : me, npcDef(npc, npcLevel(mode.tier), { equal }));
     game.bot = createBot(TIERS.find((t) => t.id === mode.tier).ai);
   }
   game.fx = new FX();
@@ -447,7 +459,7 @@ function startMode(mode) {
   setScene('fight');
 }
 
-$('fightBtn').addEventListener('click', () => { sfx.confirm(); startMode({ type: 'fight', npc: game.npcId, tier: game.tierId }); });
+$('fightBtn').addEventListener('click', () => { sfx.confirm(); startMode({ type: 'fight', npc: game.npcId, tier: game.tierId, fightMode: game.fightMode }); });
 $('againBtn').addEventListener('click', () => { sfx.confirm(); startMode(game.mode); });
 $('homeBtn').addEventListener('click', () => { sfx.blip(); setScene('hub'); });
 
@@ -510,7 +522,7 @@ function finishMode() {
     ups = addXp(profile, r.xp);
     trackMissions(profile, { wins: won ? 1 : 0, hits: st.hits, maxCombo: st.maxCombo, specials: st.specials, blocked: st.blocked, kos: st.kos });
     title = won ? 'Kamu menang!' : draw ? 'Seri!' : 'Kamu kalah!';
-    sub = `Lawan: ${m.fighters[1].def.name} LV ${m.fighters[1].def.level}`;
+    sub = `${mode.fightMode === 'ranked' ? 'Ranked (stats disamakan)' : 'Bebas'} · Lawan: ${m.fighters[1].def.name} LV ${m.fighters[1].def.level}`;
     list.push(['Ronde menang', `${me.wins}-${m.fighters[1].wins}`], ['Pukulan kena', st.hits], ['Combo terpanjang', `${st.maxCombo} hit`], ['XP', `+${r.xp}`], ['Koin', `+${r.coins}`]);
   }
   save();

@@ -79,17 +79,18 @@ export function resetProfile() {
   try { localStorage.removeItem(KEY); } catch { /* abaikan */ }
 }
 
-export function playerDef(p) {
-  return buildFighterDef({ name: p.name, style: p.style, stats: p.stats, look: composeLook(p), build: p.build, level: p.level });
+// equal = true: mode Ranked, stats semua pemain disamakan (hanya skill yang menentukan)
+export function playerDef(p, { equal = false } = {}) {
+  return buildFighterDef({ name: p.name, style: p.style, stats: equal ? {} : p.stats, look: composeLook(p), build: p.build, level: p.level });
 }
 
 // NPC dengan level tertentu: poin dibagi otomatis sesuai karakternya
-export function npcDef(npc, level) {
+export function npcDef(npc, level, { equal = false } = {}) {
   const total = (level - 1) * POINTS_PER_LEVEL;
   const biasSum = Object.values(npc.statBias).reduce((a, b) => a + b, 0);
   const stats = {};
   for (const s of STATS) stats[s.id] = Math.min(STAT_CAP, Math.floor((total * (npc.statBias[s.id] || 0)) / biasSum));
-  return buildFighterDef({ name: npc.name, style: npc.style, stats, look: npc.look, build: npc.build, level });
+  return buildFighterDef({ name: npc.name, style: npc.style, stats: equal ? {} : stats, look: npc.look, build: npc.build, level });
 }
 
 // ---------- XP, level, hadiah ----------
