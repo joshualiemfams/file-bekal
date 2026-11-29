@@ -175,4 +175,37 @@ for (let i = 0; i < 500; i++) rp += botRankChange(rp, 'sulit', 1);
 assert.equal(rp, BOT_RANK_CAP, 'lawan bot tidak bisa melewati batas');
 console.log(`Rank: 500x menang lawan bot sulit -> ${rp} (${divisionOf(rp).name})`);
 
+// 12) Turnamen: jadwal, bracket, juara 3, hadiah
+const T = await import('../js/tournament.js');
+const sch = T.schedule(Date.UTC(2026, 11, 1, 12, 50)); // 1 Des 19.50 WIB (masa check-in)
+assert.equal(sch.id, '2026-12-01'); assert.equal(sch.phase, 'checkin');
+assert.equal(T.schedule(Date.UTC(2026, 11, 1, 2, 0)).phase, 'registration');
+assert.equal(T.schedule(Date.UTC(2026, 11, 2, 2, 0)).id, '2026-12-03', 'turnamen berikutnya 2 hari kemudian');
+assert.equal(T.schedule(Date.UTC(2026, 11, 1, 14, 0)).phase, 'started');
+assert.deepEqual(T.seedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
+const eco = T.economics(32); assert.equal(eco.margin, 130000); assert.equal(eco.breakEven, 24);
+for (let n = 2; n <= 32; n++) {
+  const players = Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, rank: 1000 + Math.floor(rng() * 600) }));
+  const br = T.buildBracket(players);
+  let guard = 0;
+  while (!T.isFinished(br) && guard++ < 100) {
+    const ready = T.allMatches(br).filter((m) => m.status === 'ready');
+    assert.ok(ready.length, `n=${n}: selalu ada pertandingan yang bisa dimainkan`);
+    for (const m of ready) T.reportResult(br, m.id, rng() < 0.5 ? m.a : m.b);
+  }
+  const st = T.standings(br);
+  assert.ok(st, `n=${n}: turnamen selesai`);
+  assert.equal(new Set(st.map((x) => x.id)).size, st.length, 'juara berbeda-beda');
+  assert.equal(st.length, n >= 3 ? 3 : 2, `n=${n}: jumlah juara`);
+  const played = T.allMatches(br).filter((m) => m.how === 'selesai').length;
+  assert.equal(played, n - 1 + (n >= 4 ? 1 : 0), `n=${n}: jumlah pertandingan (gugur + perebutan juara 3)`);
+  if (n === 32) {
+    const top = [...players].sort((a, b) => b.rank - a.rank);
+    assert.ok(br.rounds[0].some((m) => m.a === top[0].id && m.b === top[31].id), 'unggulan 1 lawan unggulan 32');
+  }
+}
+const pay = T.payouts((() => { const b = T.buildBracket([{ id: 'a', rank: 1 }, { id: 'b', rank: 2 }, { id: 'c', rank: 3 }, { id: 'd', rank: 4 }]); for (const m of T.allMatches(b).filter((x) => x.status === 'ready')) T.reportResult(b, m.id, m.a); for (const m of T.allMatches(b).filter((x) => x.status === 'ready')) T.reportResult(b, m.id, m.a); return b; })());
+assert.deepEqual(pay.map((x) => x.amount), [200000, 100000, 50000]);
+console.log('Turnamen: bracket 2-32 peserta, bye, perebutan juara 3, hadiah: OK');
+
 console.log('OK');

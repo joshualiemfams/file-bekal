@@ -13,6 +13,7 @@ import { Leaderboard, msToReset, formatCountdown } from './leaderboard.js';
 import { divisionOf, nextDivision, botRankChange, BOT_RANK_CAP } from './rank.js';
 import { RemoteMatch, packInput } from './netcode.js';
 import { SERVER_URL } from './config.js';
+import { TOURNEY, schedule as tnSchedule, rupiah } from './tournament.js';
 import { buildFighterDef } from './progress.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
@@ -259,7 +260,7 @@ function renderHub() {
   for (const b of document.querySelectorAll('.tabs button')) b.classList.toggle('on', b.dataset.tab === game.tab);
   for (const panel of document.querySelectorAll('.tab-panel')) panel.hidden = panel.dataset.panel !== game.tab;
 
-  ({ tarung: renderTarung, latihan: renderLatihan, skor: renderSkor, stats: renderStats, lemari: renderLemari, misi: renderMisi })[game.tab]();
+  ({ tarung: renderTarung, turnamen: renderTurnamen, latihan: renderLatihan, skor: renderSkor, stats: renderStats, lemari: renderLemari, misi: renderMisi })[game.tab]();
 }
 
 function npcLevel(tier) {
@@ -478,7 +479,12 @@ function startMode(mode) {
 }
 
 $('fightBtn').addEventListener('click', () => { sfx.confirm(); startMode({ type: 'fight', npc: game.npcId, tier: game.tierId, fightMode: game.fightMode }); });
-$('againBtn').addEventListener('click', () => { sfx.confirm(); if (game.mode?.type === 'online') startOnlineSearch(); else startMode(game.mode); });
+$('againBtn').addEventListener('click', () => {
+  sfx.confirm();
+  if (game.mode?.type === 'online') startOnlineSearch();
+  else if (game.mode?.type === 'tournament') { game.tab = 'turnamen'; setScene('hub'); }
+  else startMode(game.mode);
+});
 $('homeBtn').addEventListener('click', () => { sfx.blip(); setScene('hub'); });
 
 // ---------- Ranked online ----------
@@ -568,6 +574,8 @@ function connectMatch() {
       setScene('fight');
     } else if (m.t === 'end') {
       online.endMsg = m;
+      // WO sebelum pertandingan dimulai: langsung ke hasil
+      if (!game.match?.online || online.state !== 'playing') { game.match = null; finishTournamentWO(m); }
     } else if (m.t === 'pong') {
       online.ping = Math.round(performance.now() - m.c);
     } else if (m.t === 'cancel') {
@@ -608,15 +616,154 @@ function finishOnline() {
   save();
   const how = e.how === 'putus' ? (won ? 'Lawan keluar dari pertandingan.' : 'Kamu terputus terlalu lama.') : e.how === 'menyerah' ? 'Ada yang menyerah.' : '';
   const title = won ? 'Kamu menang!' : draw ? 'Seri!' : 'Kamu kalah!';
-  const sub = `Ranked online · Lawan: ${online.opponent?.name || '-'} (${online.opponent?.division || '-'})${how ? `. ${how}` : ''}`;
+  const where = game.mode?.type === 'tournament' ? `Fight Night · ${game.mode.stage}` : 'Ranked online';
+  const sub = `${where} · Lawan: ${online.opponent?.name || '-'} (${online.opponent?.division || '-'})${how ? `. ${how}` : ''}`;
   const list = [['Ronde menang', `${meF.wins}-${game.match.fighters[1 - side].wins}`], ['Pukulan kena', st.hits], ['Combo terpanjang', `${st.maxCombo} hit`],
     ['XP', `+${r.xp}`], ['Koin', `+${r.coins}`], ['Poin rank', `${d >= 0 ? '+' : ''}${d} → ${profile.rank}${e.verified[side] ? '' : ' (tamu)'}`]];
   closeOnline();
   game.online = false;
   showReward(title, sub, list, ups);
+  if (game.mode?.type === 'tournament') $('againBtn').textContent = 'Lihat bracket';
   if (after.min > before.min) toast(`Naik divisi: ${after.name}!`);
   else if (after.min < before.min) toast(`Turun divisi: ${after.name}`);
 }
+
+// ---------- Fight Night (turnamen) ----------
+const HTTP_URL = SERVER_URL.replace(/^ws/, 'http');
+const tn = { info: null, live: null, liveFor: null, loading: false, error: '' };
+const tnKey = (id) => `ufn_tn_${id}`;
+const tnEntry = (id) => { try { return localStorage.getItem(tnKey(id)); } catch { return null; } };
+const fmtWIB = (ms, opts) => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', ...opts }).format(ms);
+
+async function tnFetch(path = '', body) {
+  const id = tn.info?.id || tnSchedule().id;
+  const entry = tnEntry(id);
+  const q = entry && !body ? `?entry=${encodeURIComponent(entry)}` : '';
+  const r = await fetch(`${HTTP_URL}/tournament${path}${q}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const data = await r.json();
+  if (!r.ok || data.error) throw new Error(data.error || 'Server menolak permintaan.');
+  return data;
+}
+
+async function tnRefresh() {
+  if (!SERVER_URL || tn.loading) return;
+  tn.loading = true;
+  try { tn.info = await tnFetch(); tn.error = ''; tnConnectLive(); }
+  catch (e) { tn.error = 'Tidak bisa memuat info turnamen. Coba lagi nanti.'; }
+  tn.loading = false;
+  if (game.scene === 'hub' && game.tab === 'turnamen') renderTurnamen();
+}
+
+function tnConnectLive() {
+  const id = tn.info?.id, entry = id && tnEntry(id);
+  if (!entry || tn.liveFor === entry) return;
+  try { tn.live?.close(); } catch { /* abaikan */ }
+  tn.liveFor = entry;
+  const ws = new WebSocket(`${SERVER_URL}/tournament/live?entry=${encodeURIComponent(entry)}`);
+  tn.live = ws;
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.t === 'state') { tn.info = m.info; if (game.scene === 'hub' && game.tab === 'turnamen') renderTurnamen(); }
+    else if (m.t === 'yourMatch') tnEnterMatch(m);
+  };
+  ws.onclose = () => { if (tn.liveFor === entry) { tn.liveFor = null; setTimeout(tnRefresh, 3000); } };
+}
+
+function tnEnterMatch(m) {
+  if (online.state === 'playing' || online.matched?.matchId === m.matchId) return;
+  closeOnline();
+  game.mode = { type: 'tournament', stage: m.stage };
+  online.state = 'matched'; online.endMsg = null; online.tries = 0;
+  online.matched = { matchId: m.matchId, key: m.key, opponent: m.opponent };
+  sfx.bell();
+  $('searchTitle').textContent = m.stage;
+  $('vsBox').hidden = false;
+  $('vsMe').textContent = profile.name;
+  $('vsMeInfo').textContent = `LV ${profile.level} · ${divisionOf(profile.rank).name}`;
+  $('vsOp').textContent = m.opponent?.name || '-';
+  $('vsOpInfo').textContent = m.opponent?.rank ? divisionOf(m.opponent.rank).name : '';
+  $('searchInfo').textContent = 'Masuk arena...';
+  $('searchNote').textContent = 'Fight Night · stats disamakan · best of 3';
+  $('searchCancel').hidden = true;
+  setScene('search');
+  setTimeout(connectMatch, 1800);
+}
+
+function finishTournamentWO() {
+  closeOnline();
+  showReward('Menang WO', 'Lawan tidak masuk arena. Kamu lolos ke babak berikutnya.', [], []);
+  $('againBtn').textContent = 'Lihat bracket';
+}
+
+function renderTurnamen() {
+  const s = tnSchedule();
+  const i = tn.info;
+  const prizes = (i?.prizes || TOURNEY.prizes);
+  $('tnId').textContent = `#${s.number} · ${fmtWIB(s.start, { weekday: 'long', day: 'numeric', month: 'long' })}`;
+  $('tnPrizes').replaceChildren(...prizes.map((p, k) => el('div', {}, el('small', {}, `Juara ${k + 1}`), el('b', {}, rupiah(p)))));
+  const jam = (ms) => fmtWIB(ms, { hour: '2-digit', minute: '2-digit' });
+  const status = i?.status || 'open';
+  const phase = i?.phase || s.phase;
+  const when = {
+    upcoming: `Pendaftaran dibuka ${fmtWIB(s.regOpen, { weekday: 'long', hour: '2-digit', minute: '2-digit' })} WIB.`,
+    registration: `Mulai ${jam(s.start)} WIB. Check-in dibuka ${jam(s.checkinOpen)} WIB.`,
+    checkin: `Check-in sekarang! Mulai ${jam(s.start)} WIB.`,
+    'registration+checkin': 'Mode uji coba: daftar & check-in kapan saja, dimulai manual.',
+    started: 'Sedang berlangsung.', closed: 'Pendaftaran ditutup.',
+  }[phase] || '';
+  $('tnWhen').textContent = status === 'running' ? 'Sedang berlangsung!' : status === 'done' ? 'Selesai.' : status === 'cancelled' ? 'Dibatalkan karena peserta kurang. HTM dikembalikan penuh.' : when;
+  $('tnSlots').textContent = i
+    ? `Terdaftar ${i.registered}/${i.slots} · check-in ${i.checkedIn} · minimal ${i.minPlayers} peserta · HTM ${rupiah(i.fee)}`
+    : `HTM ${rupiah(TOURNEY.fee)} · slot ${TOURNEY.slots} · minimal ${TOURNEY.minPlayers} peserta`;
+
+  const reg = $('tnRegister'), chk = $('tnCheckin');
+  const you = i?.you;
+  chk.hidden = !(you && you.paid && !you.checkedIn && status === 'open' && (phase === 'checkin' || phase === 'registration+checkin'));
+  reg.hidden = !!you || status !== 'open';
+  reg.disabled = !SERVER_URL || !i || !['registration', 'checkin', 'registration+checkin'].includes(phase);
+  reg.textContent = i?.dev ? 'Daftar (uji coba, gratis)' : `Daftar · ${rupiah(TOURNEY.fee)}`;
+  let note = '';
+  if (!SERVER_URL) note = 'Fight Night belum aktif: server dan pembayaran HTM belum dipasang.';
+  else if (tn.error) note = tn.error;
+  else if (you) {
+    note = !you.paid ? 'Menunggu pembayaran HTM.' : !you.checkedIn ? 'Kamu terdaftar. Jangan lupa check-in 15 menit sebelum mulai.'
+      : status === 'open' ? 'Sudah check-in. Tunggu turnamen dimulai, kamu akan dipanggil otomatis ke arena.'
+      : you.alive ? 'Kamu masih bertanding. Tetap di halaman ini, kamu akan dipanggil ke arena.' : 'Perjalananmu di turnamen ini sudah selesai. Terima kasih sudah ikut!';
+    const myPrize = i.payouts?.find((p) => p.name === you.name);
+    if (myPrize) note = `Selamat, kamu juara ${myPrize.place}! Hadiah ${rupiah(myPrize.amount)} dicairkan setelah verifikasi identitas (KTP, 18+).`;
+  }
+  $('tnStatus').textContent = note;
+
+  // juara & hadiah
+  $('tnStandings').replaceChildren(...(i?.payouts ? [el('ul', { class: 'champs' }, ...i.payouts.map((p) =>
+    el('li', {}, el('span', {}, `Juara ${p.place}: ${p.name}`), el('b', {}, `${rupiah(p.amount)} · ${p.status}`))))] : []));
+  // bracket
+  const me = you?.name;
+  const card = (m) => el('div', { class: `m${me && (m.a === me || m.b === me) ? ' me' : ''}` },
+    el('span', { class: m.winner && m.winner === m.a ? 'w' : '' }, m.a || (m.how === 'bye' || m.how === 'kosong' ? '-' : '?')),
+    el('span', { class: m.status === 'live' ? 'live' : '' }, m.status === 'live' ? 'LIVE' : m.how === 'wo' ? 'WO' : 'vs'),
+    el('span', { class: m.winner && m.winner === m.b ? 'w' : '' }, m.b || (m.how === 'bye' || m.how === 'kosong' ? '-' : '?')));
+  const rounds = i?.bracket ? [...i.bracket.rounds.map((r) => [r.name, r.matches.filter((m) => m.how !== 'kosong')]), ...(i.bracket.bronze ? [['Perebutan juara 3', [i.bracket.bronze]]] : [])] : [];
+  $('tnBracket').replaceChildren(...rounds.map(([name, ms]) => el('div', {}, el('h3', {}, name), ...ms.map(card))));
+  $('tnLog').replaceChildren(...(i?.log || []).slice().reverse().map((l) => el('li', {}, el('span', {}, l.text))));
+}
+
+$('tnRegister').addEventListener('click', async () => {
+  sfx.confirm();
+  try {
+    const r = await tnFetch('/register', { profile: onlineProfile(), rank: profile.rank });
+    try { localStorage.setItem(tnKey(tn.info.id), r.entryId); } catch { /* abaikan */ }
+    if (r.payment) toast(r.payment);
+    else toast('Terdaftar! Check-in 15 menit sebelum mulai.');
+    await tnRefresh();
+  } catch (e) { toast(e.message); }
+});
+$('tnCheckin').addEventListener('click', async () => {
+  sfx.confirm();
+  try { await tnFetch('/checkin', { entryId: tnEntry(tn.info.id) }); toast('Check-in berhasil!'); await tnRefresh(); }
+  catch (e) { toast(e.message); }
+});
+for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => { if (b.dataset.tab === 'turnamen') tnRefresh(); });
 
 // ---------- Hasil & hadiah ----------
 async function finishMinigame() {
@@ -641,6 +788,7 @@ async function finishMinigame() {
 }
 
 function showReward(title, sub, list, ups) {
+  $('againBtn').textContent = 'Lagi';
   game.rewardBadge?.remove();
   game.rewardBadge = null;
   $('rewardTitle').textContent = title;
@@ -906,7 +1054,7 @@ function bigButton(id, text, x, y, w) {
 
 // ---------- Loop ----------
 function goMenu() {
-  if (profile) { ensureDaily(profile); setScene('hub'); }
+  if (profile) { ensureDaily(profile); setScene('hub'); tnRefresh(); }
   else { renderCreate(); setScene('create'); }
 }
 

@@ -100,3 +100,50 @@ create policy "skor sendiri diubah" on public.weekly_scores for update using (au
 
 create index if not exists weekly_scores_board on public.weekly_scores (week, game, score desc);
 create index if not exists profiles_rank on public.profiles (rank desc);
+
+-- ---------- Turnamen Fight Night ----------
+-- Disalin dari server turnamen (Durable Object) saat turnamen selesai, untuk arsip & pencairan hadiah.
+create table if not exists public.tournaments (
+  id text primary key,                      -- tanggal, mis. '2026-12-01'
+  status text not null check (status in ('open', 'running', 'done', 'cancelled')),
+  fee int not null,
+  prizes jsonb not null,
+  players int not null default 0,
+  bracket jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.tournament_entries (
+  tournament_id text not null references public.tournaments (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  payment_ref text,                         -- id transaksi dari payment gateway
+  paid_at timestamptz,
+  checked_in boolean not null default false,
+  placement int,
+  refund_status text check (refund_status in ('perlu dikembalikan', 'dikembalikan')),
+  primary key (tournament_id, user_id)
+);
+
+-- Pencairan hadiah: wajib verifikasi identitas dulu
+create table if not exists public.payouts (
+  tournament_id text not null references public.tournaments (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  place int not null check (place between 1 and 3),
+  amount int not null,
+  tax int not null default 0,               -- potongan PPh atas hadiah
+  status text not null default 'menunggu verifikasi'
+    check (status in ('menunggu verifikasi', 'terverifikasi', 'dibayar', 'ditolak')),
+  paid_at timestamptz,
+  primary key (tournament_id, place)
+);
+
+alter table public.tournaments enable row level security;
+alter table public.tournament_entries enable row level security;
+alter table public.payouts enable row level security;
+drop policy if exists "turnamen dibaca" on public.tournaments;
+create policy "turnamen dibaca" on public.tournaments for select using (true);
+drop policy if exists "pendaftaran sendiri dibaca" on public.tournament_entries;
+create policy "pendaftaran sendiri dibaca" on public.tournament_entries for select using (auth.uid() = user_id);
+drop policy if exists "hadiah sendiri dibaca" on public.payouts;
+create policy "hadiah sendiri dibaca" on public.payouts for select using (auth.uid() = user_id);
+-- tidak ada policy tulis: hanya server (service role) dan admin yang mengubah data uang

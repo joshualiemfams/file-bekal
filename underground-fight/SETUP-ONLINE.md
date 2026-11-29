@@ -66,8 +66,31 @@ Tes otomatis dua pemain bot: `cd server && npm test` (server lokal harus sedang 
 1. Isi `DEFAULT_SERVER` di `js/config.js` dengan alamat server tadi, diawali `wss://`.
 2. Upload folder `underground-fight` (tanpa folder `server`) ke **Cloudflare Pages** atau hosting statis lain.
 
+## Fight Night (turnamen berhadiah)
+
+- Jadwal: setiap 2 hari pukul 20.00 WIB (mulai Selasa 1 Desember 2026), atur di `js/tournament.js` (`TOURNEY`).
+- HTM Rp15.000, 32 slot, hadiah tetap Rp200.000 / Rp100.000 / Rp50.000, minimal 28 peserta.
+  Titik impas 24 peserta (belum termasuk biaya payment gateway); 32 peserta = sisa Rp130.000 per turnamen.
+- Alur: daftar (24 jam sebelum mulai) → bayar → check-in (15 menit terakhir) → bracket otomatis berdasarkan poin rank →
+  peserta dipanggil ke arena → tidak hadir 2 menit = WO → final + perebutan juara 3 → hadiah "menunggu verifikasi".
+- Kurang dari 28 peserta yang check-in: turnamen batal, semua HTM tercatat untuk dikembalikan.
+- Uji coba lokal: `server/.dev.vars` berisi `TOURNAMENT_DEV=1` (tamu boleh daftar, HTM dianggap lunas, minimal 2 peserta, WO 5 detik).
+  Mulai manual: `curl -X POST localhost:8787/tournament/dev/start -d '{}'`. Tes otomatis 8 pemain: `node test/tournament.test.mjs`.
+  **Jangan aktifkan `TOURNAMENT_DEV` di server produksi.**
+
+### Sebelum Fight Night berhadiah uang dijalankan
+
+1. **Payment gateway** (Midtrans/Xendit/Tripay dll.): daftar sebagai usaha **turnamen esports/event**, jelaskan modelnya apa adanya.
+   Yang perlu dibuat: tombol bayar (QRIS/VA/e-wallet) saat daftar, dan webhook dari payment gateway yang menandai HTM lunas.
+2. **Akun wajib login** (Google) untuk ikut turnamen berhadiah. Server sudah menolak tamu di mode produksi.
+3. **Verifikasi pemenang**: KTP, usia 18+, rekening/e-wallet atas nama yang sama. Potong pajak hadiah sesuai aturan.
+4. **Legalitas**: daftar PSE di Komdigi dan konsultasikan format turnamen berbayar ke konsultan hukum sebelum peluncuran.
+5. Tetap tanpa taruhan penonton, tanpa duel uang 1v1, hadiah tetap (bukan persentase dari uang masuk).
+
 ## Yang belum dibuat
 
 - Tombol **Masuk dengan Google** di game dan sinkron profil ke Supabase. Sampai itu ada, semua pemain online berstatus **tamu**: poin rank disimpan di HP masing-masing.
 - Papan peringkat rank global dan papan skor minigame di Supabase (tabelnya sudah ada di skema).
+- Pembayaran HTM (payment gateway + webhook), pengembalian HTM otomatis, dan panel admin untuk verifikasi & pencairan hadiah.
+- Menyalin hasil turnamen dari server ke tabel Supabase `tournaments`/`payouts`.
 - Prediksi gerakan sisi HP untuk koneksi dengan ping tinggi (sekarang HP menampilkan keadaan dari server apa adanya).

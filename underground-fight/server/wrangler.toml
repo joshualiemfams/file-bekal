@@ -1,6 +1,6 @@
 name = "underground-fight"
 main = "src/index.js"
-compatibility_date = "2026-11-01"
+compatibility_date = "2026-10-01"
 
 [[durable_objects.bindings]]
 name = "LOBBY"
@@ -10,9 +10,17 @@ class_name = "Lobby"
 name = "MATCH"
 class_name = "MatchRoom"
 
+[[durable_objects.bindings]]
+name = "TOURNAMENT"
+class_name = "TournamentRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Lobby", "MatchRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["TournamentRoom"]
 
 [vars]
 # Asal (origin) web game yang boleh terhubung, pisahkan dengan koma. Kosong = semua (hanya untuk uji coba).
@@ -20,4 +28,6 @@ ALLOWED_ORIGINS = ""
 # Isi setelah proyek Supabase dibuat (lihat SETUP-ONLINE.md). Kosong = mode tamu, rank tidak disimpan.
 SUPABASE_URL = ""
 SUPABASE_ANON_KEY = ""
+# "1" = mode uji coba turnamen: tamu boleh daftar, HTM dianggap lunas, bisa dimulai manual. JANGAN aktif di produksi.
+TOURNAMENT_DEV = ""
 # Rahasia (bukan di file ini): npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY

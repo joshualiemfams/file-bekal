@@ -1,0 +1,240 @@
+// TournamentRoom: satu turnamen Underground Fight Night (satu Durable Object per tanggal).
+// Pendaftaran -> check-in -> bracket otomatis -> tiap pertandingan dijalankan MatchRoom -> juara & hadiah.
+import { DurableObject } from 'cloudflare:workers';
+import { TOURNEY, schedule, buildBracket, reportResult, allMatches, findMatch, isFinished, payouts, standings, roundName } from '../../js/tournament.js';
+import { identify } from './identity.js';
+
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
+
+export class TournamentRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.dev = env.TOURNAMENT_DEV === '1';
+    this.ready = ctx.blockConcurrencyWhile(async () => {
+      this.state = (await ctx.storage.get('state')) || null;
+    });
+  }
+
+  cfg() {
+    return { ...TOURNEY, minPlayers: this.dev ? Number(this.env.TOURNAMENT_MIN || 2) : TOURNEY.minPlayers };
+  }
+
+  async save() { await this.ctx.storage.put('state', this.state); }
+
+  init(id) {
+    if (!this.state) this.state = { id, status: 'open', entries: {}, bracket: null, payouts: null, refunds: null, log: [] };
+  }
+
+  phase() {
+    if (this.state.status !== 'open') return this.state.status;
+    if (this.dev) return 'registration+checkin';
+    const s = schedule(Date.now());
+    return s.id === this.state.id ? s.phase : 'closed';
+  }
+
+  async fetch(request) {
+    await this.ready;
+    const url = new URL(request.url);
+    const id = url.searchParams.get('id');
+    this.init(id);
+
+    if (request.headers.get('Upgrade') === 'websocket') {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      const entry = url.searchParams.get('entry') || '';
+      this.ctx.acceptWebSocket(server, [entry || 'penonton']);
+      server.send(JSON.stringify({ t: 'state', info: this.info(entry) }));
+      this.sendAssignment(entry);
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    const path = url.pathname.replace(/^\/tournament/, '');
+    try {
+      if (request.method === 'GET' && path === '') return json(this.info(url.searchParams.get('entry')));
+      const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+      if (path === '/register') return json(await this.register(body));
+      if (path === '/checkin') return json(await this.checkin(body));
+      if (path === '/result') return json(await this.onResult(body));
+      if (path === '/dev/start' && this.dev) return json(await this.start());
+      if (path === '/alarm-check') return json({ ok: true });
+    } catch (e) {
+      return json({ error: e.message || 'Terjadi kesalahan' }, 400);
+    }
+    return json({ error: 'Tidak ditemukan' }, 404);
+  }
+
+  // ---------- pendaftaran ----------
+  async register({ token, profile, rank }) {
+    const ph = this.phase();
+    if (!['registration', 'registration+checkin', 'checkin'].includes(ph)) throw new Error('Pendaftaran belum dibuka atau sudah ditutup.');
+    const who = await identify(this.env, token, profile, rank);
+    if (!who.verified && !this.dev) throw new Error('Turnamen berhadiah wajib masuk dengan akun (login Google).');
+    const entries = Object.values(this.state.entries);
+    if (who.uid && entries.some((e) => e.uid === who.uid)) throw new Error('Akun ini sudah terdaftar.');
+    if (entries.filter((e) => e.paid).length >= TOURNEY.slots) throw new Error('Slot penuh.');
+    const entryId = crypto.randomUUID();
+    this.state.entries[entryId] = {
+      uid: who.uid, verified: who.verified, name: who.profile.name, rank: who.rank, profile: who.profile,
+      paid: this.dev, // produksi: ditandai lunas oleh webhook payment gateway
+      checkedIn: false, registeredAt: Date.now(),
+    };
+    await this.save();
+    await this.scheduleStart();
+    this.broadcast();
+    return { entryId, paid: this.dev, payment: this.dev ? null : 'Pembayaran HTM belum tersambung ke payment gateway.' };
+  }
+
+  async checkin({ entryId }) {
+    const e = this.state.entries[entryId];
+    if (!e) throw new Error('Pendaftaran tidak ditemukan.');
+    if (!e.paid) throw new Error('HTM belum lunas.');
+    const ph = this.phase();
+    if (ph !== 'checkin' && ph !== 'registration+checkin') throw new Error('Check-in dibuka 15 menit sebelum mulai.');
+    e.checkedIn = true;
+    await this.save();
+    this.broadcast();
+    return { ok: true };
+  }
+
+  async scheduleStart() {
+    if (this.dev) return;
+    const s = schedule(Date.now());
+    if (s.id !== this.state.id) return;
+    const cur = await this.ctx.storage.getAlarm();
+    if (!cur) await this.ctx.storage.setAlarm(s.start);
+  }
+
+  async alarm() {
+    await this.ready;
+    if (this.state?.status === 'open') await this.start();
+  }
+
+  // ---------- jalannya turnamen ----------
+  async start() {
+    if (this.state.status !== 'open') throw new Error('Turnamen sudah dimulai atau dibatalkan.');
+    const cfg = this.cfg();
+    const players = Object.entries(this.state.entries)
+      .filter(([, e]) => e.paid && e.checkedIn)
+      .map(([id, e]) => ({ id, name: e.name, rank: e.rank }));
+    if (players.length < cfg.minPlayers) {
+      this.state.status = 'cancelled';
+      // semua yang sudah bayar dikembalikan penuh (termasuk yang tidak check-in)
+      this.state.refunds = Object.entries(this.state.entries).filter(([, e]) => e.paid).map(([id, e]) => ({ entryId: id, uid: e.uid, amount: TOURNEY.fee }));
+      this.log(`Dibatalkan: hanya ${players.length} peserta check-in (minimal ${cfg.minPlayers}). HTM dikembalikan.`);
+      await this.save();
+      this.broadcast();
+      return { status: 'cancelled', players: players.length };
+    }
+    this.state.status = 'running';
+    this.state.bracket = buildBracket(players);
+    this.log(`Dimulai dengan ${players.length} peserta.`);
+    await this.save();
+    for (const m of allMatches(this.state.bracket).filter((x) => x.status === 'ready')) await this.launch(m);
+    this.broadcast();
+    return { status: 'running', players: players.length };
+  }
+
+  async launch(m) {
+    const matchId = `${this.state.id}-${m.id}-${crypto.randomUUID().slice(0, 8)}`;
+    const entries = [m.a, m.b];
+    const keys = [crypto.randomUUID(), crypto.randomUUID()];
+    const players = entries.map((eid, side) => {
+      const e = this.state.entries[eid];
+      return { side, key: keys[side], uid: e.uid, verified: e.verified, rank: e.rank, profile: e.profile };
+    });
+    const stub = this.env.MATCH.get(this.env.MATCH.idFromName(matchId));
+    await stub.fetch('https://match/init', {
+      method: 'POST',
+      body: JSON.stringify({ matchId, players, joinTimeoutMs: (this.dev && this.env.TOURNAMENT_NOSHOW ? Number(this.env.TOURNAMENT_NOSHOW) : TOURNEY.noShowSeconds) * 1000, tournament: { id: this.state.id, match: m.id, entries } }),
+    });
+    m.status = 'live';
+    m.live = { matchId, keys: { [entries[0]]: keys[0], [entries[1]]: keys[1] } };
+    await this.save();
+    for (const eid of entries) this.sendAssignment(eid);
+  }
+
+  async onResult({ match, winnerEntry, how }) {
+    const b = this.state.bracket;
+    if (!b) throw new Error('Turnamen belum berjalan.');
+    const m = findMatch(b, match);
+    if (!m || m.status === 'done') return { ok: true };
+    const fresh = reportResult(b, match, winnerEntry, how);
+    delete m.live;
+    const name = (id) => this.state.entries[id]?.name || '-';
+    this.log(`${m.id === 'BRONZE' ? 'Perebutan juara 3' : roundName(b.rounds[m.round].length)}: ${name(winnerEntry)} menang${how === 'wo' ? ' (WO)' : ''}.`);
+    if (isFinished(b)) {
+      this.state.status = 'done';
+      this.state.payouts = payouts(b).map((p) => ({ ...p, name: name(p.id), uid: this.state.entries[p.id]?.uid || null, status: 'menunggu verifikasi' }));
+      this.log(`Selesai. Juara: ${this.state.payouts.map((p) => `${p.place}. ${p.name}`).join(', ')}.`);
+    }
+    await this.save();
+    for (const nm of fresh) await this.launch(nm);
+    this.broadcast();
+    return { ok: true };
+  }
+
+  log(text) {
+    this.state.log.push({ at: Date.now(), text });
+    if (this.state.log.length > 100) this.state.log.shift();
+  }
+
+  // ---------- data untuk HP ----------
+  info(entryId) {
+    const st = this.state, s = schedule(Date.now());
+    const entries = Object.values(st.entries);
+    const name = (id) => st.entries[id]?.name || null;
+    const b = st.bracket;
+    const me = entryId && st.entries[entryId];
+    return {
+      id: st.id, status: st.status, phase: this.phase(), dev: this.dev,
+      start: s.id === st.id ? s.start : null, checkinOpen: s.id === st.id ? s.checkinOpen : null, regOpen: s.id === st.id ? s.regOpen : null,
+      fee: TOURNEY.fee, prizes: TOURNEY.prizes, slots: TOURNEY.slots, minPlayers: this.cfg().minPlayers,
+      registered: entries.filter((e) => e.paid).length, checkedIn: entries.filter((e) => e.checkedIn).length,
+      players: entries.filter((e) => e.paid).map((e) => ({ name: e.name, rank: e.rank, checkedIn: e.checkedIn })),
+      bracket: b && {
+        rounds: b.rounds.map((r) => ({ name: roundName(r.length), matches: r.map((m) => ({ id: m.id, a: name(m.a), b: name(m.b), winner: name(m.winner), status: m.status, how: m.how })) })),
+        bronze: b.bronze && { id: 'BRONZE', a: name(b.bronze.a), b: name(b.bronze.b), winner: name(b.bronze.winner), status: b.bronze.status, how: b.bronze.how },
+      },
+      standings: b && isFinished(b) ? standings(b).map((x) => ({ place: x.place, name: name(x.id) })) : null,
+      payouts: st.payouts && st.payouts.map(({ place, name: n, amount, status }) => ({ place, name: n, amount, status })),
+      refunded: st.refunds ? st.refunds.length : 0,
+      log: st.log.slice(-8),
+      you: me ? { entryId, name: me.name, paid: me.paid, checkedIn: me.checkedIn, alive: b ? this.alive(entryId) : null } : null,
+    };
+  }
+
+  // masih bertanding? (kalah di semifinal masih ikut perebutan juara 3)
+  alive(eid) {
+    const b = this.state.bracket;
+    const lost = allMatches(b).filter((m) => m.status === 'done' && m.winner && m.winner !== eid && (m.a === eid || m.b === eid));
+    if (!lost.length) return !isFinished(b);
+    return lost.length === 1 && this.isSemi(lost[0]) && b.bronze && b.bronze.status !== 'done';
+  }
+
+  isSemi(m) { return m.round === this.state.bracket.rounds.length - 2; }
+
+  sendAssignment(eid) {
+    if (!eid || !this.state.bracket) return;
+    const m = allMatches(this.state.bracket).find((x) => x.status === 'live' && x.live && x.live.keys[eid]);
+    if (!m) return;
+    const opp = m.a === eid ? m.b : m.a;
+    const msg = {
+      t: 'yourMatch', matchId: m.live.matchId, key: m.live.keys[eid],
+      stage: m.id === 'BRONZE' ? 'Perebutan juara 3' : roundName(this.state.bracket.rounds[m.round].length),
+      opponent: { name: this.state.entries[opp]?.name, rank: this.state.entries[opp]?.rank },
+    };
+    for (const ws of this.ctx.getWebSockets(eid)) { try { ws.send(JSON.stringify(msg)); } catch { /* abaikan */ } }
+  }
+
+  broadcast() {
+    for (const ws of this.ctx.getWebSockets()) {
+      const [tag] = this.ctx.getTags(ws);
+      try { ws.send(JSON.stringify({ t: 'state', info: this.info(tag === 'penonton' ? null : tag) })); } catch { /* abaikan */ }
+    }
+  }
+
+  async webSocketMessage(ws, raw) {
+    let msg; try { msg = JSON.parse(raw); } catch { return; }
+    if (msg.t === 'ping') ws.send(JSON.stringify({ t: 'pong', c: msg.c }));
+  }
+}

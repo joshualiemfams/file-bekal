@@ -67,6 +67,7 @@
       <div class="hub-main">
         <nav class="tabs" role="tablist">
           <button role="tab" data-tab="tarung" class="on">Tarung</button>
+          <button role="tab" data-tab="turnamen">Fight Night</button>
           <button role="tab" data-tab="latihan">Latihan</button>
           <button role="tab" data-tab="stats">Stats <em id="pointsBadge" hidden></em></button>
           <button role="tab" data-tab="skor">Skor</button>
@@ -88,6 +89,35 @@
             <button id="onlineBtn" class="btn big online">Cari Lawan Online</button>
             <button id="fightBtn" class="btn big">Lawan Bot</button>
           </div>
+        </div>
+
+        <div class="tab-panel" data-panel="turnamen" hidden>
+          <h2>Underground Fight Night <small id="tnId"></small></h2>
+          <p class="hint">Turnamen gugur setiap 2 hari, pukul 20.00 WIB. Mode Ranked: stats semua peserta disamakan.</p>
+          <div id="tnPrizes" class="prizes"></div>
+          <p id="tnWhen" class="lead"></p>
+          <p id="tnSlots" class="hint"></p>
+          <div class="row">
+            <button id="tnRegister" class="btn big"></button>
+            <button id="tnCheckin" class="btn big online" hidden>Check-in</button>
+          </div>
+          <p id="tnStatus" class="hint"></p>
+          <div id="tnStandings"></div>
+          <div id="tnBracket" class="bracket"></div>
+          <ul id="tnLog" class="champs"></ul>
+          <details class="rules">
+            <summary>Aturan turnamen</summary>
+            <ol>
+              <li>HTM Rp15.000, slot 32 orang. Hadiah tetap: juara 1 Rp200.000, juara 2 Rp100.000, juara 3 Rp50.000.</li>
+              <li>Minimal 28 peserta. Kalau kurang, turnamen dibatalkan dan HTM dikembalikan penuh.</li>
+              <li>Pendaftaran dibuka 24 jam sebelum mulai. Check-in wajib di 15 menit terakhir; yang tidak check-in tidak ikut bracket dan HTM tidak dikembalikan.</li>
+              <li>Sistem gugur, best of 3 ronde, ada perebutan juara 3. Stats semua peserta disamakan.</li>
+              <li>Tidak masuk arena dalam 2 menit saat dipanggil = kalah WO. Koneksi putus lebih dari 10 detik = kalah.</li>
+              <li>Pemenang wajib berusia 18+ dan verifikasi identitas (KTP) sebelum hadiah dicairkan. Hadiah dipotong pajak sesuai aturan yang berlaku.</li>
+              <li>Satu orang satu akun. Joki, akun ganda, atau sengaja mengalah = diskualifikasi tanpa pengembalian HTM.</li>
+              <li>Tidak ada taruhan dalam bentuk apa pun.</li>
+            </ol>
+          </details>
         </div>
 
         <div class="tab-panel" data-panel="latihan" hidden>

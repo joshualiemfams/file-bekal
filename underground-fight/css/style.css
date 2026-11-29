@@ -279,3 +279,20 @@ body.portrait .actions .kick { grid-area: 2 / 2; }
 .vs b { display: block; font-family: var(--display); font-size: clamp(22px, 6vw, 32px); letter-spacing: 1px; font-weight: 400; overflow-wrap: anywhere; }
 .vs small { color: var(--muted); }
 .vs-word { font-family: var(--display); font-size: 44px; color: var(--yellow); text-shadow: 3px 3px 0 var(--ink); }
+
+/* Fight Night */
+.prizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+.prizes div { background: var(--panel-2); border: 3px solid var(--line); border-radius: 12px; padding: 8px; text-align: center; }
+.prizes div:first-child { border-color: var(--yellow); }
+.prizes small { display: block; color: var(--muted); font-size: 12px; }
+.prizes b { font-family: var(--display); font-weight: 400; font-size: clamp(18px, 5vw, 24px); letter-spacing: 1px; color: var(--yellow); }
+.bracket { display: grid; gap: 10px; margin-top: 10px; }
+.bracket h3 { margin: 0 0 4px; font: 400 18px var(--display); letter-spacing: 1px; color: var(--cyan); }
+.bracket .m { display: flex; justify-content: space-between; gap: 8px; background: var(--panel-2); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+.bracket .m span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bracket .m .w { color: var(--yellow); font-weight: 800; }
+.bracket .m .live { color: var(--green); font-weight: 800; }
+.bracket .m.me { outline: 2px solid var(--pink); }
+.rules { margin-top: 12px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.rules summary { cursor: pointer; color: #fff; font-weight: 800; }
+.rules ol { padding-left: 20px; }

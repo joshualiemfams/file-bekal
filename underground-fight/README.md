@@ -86,6 +86,7 @@ js/leaderboard.js Papan skor mingguan (penyimpanan bersama di claude.ai, lokal d
 js/rank.js      Poin rank (Elo) & divisi
 js/netcode.js   Format data online (dipakai HP dan server)
 js/config.js    Alamat server online
+js/tournament.js Jadwal, bracket, juara & hadiah Fight Night
 server.js       Server statis kecil untuk menjalankan game di komputer
 server/         Server online: Cloudflare Worker + Durable Objects (matchmaking & pertandingan), skema Supabase
 test/sim.mjs    Tes engine, latihan, dan progres
@@ -98,7 +99,7 @@ test/sim.mjs    Tes engine, latihan, dan progres
 1. ✅ **Core game**: 3 gaya bertarung, arena underground, mode lawan bot
 1.5 ✅ **Progres**: latihan, level 1-100, stats, kosmetik, misi harian
 2. 🔶 **PvP online**: matchmaking & pertandingan Ranked di server sudah jalan (uji lokal). Belum: login Google, deploy. Lihat `SETUP-ONLINE.md`.
-3. ⬜ **Sistem turnamen**: pendaftaran, bracket otomatis, check-in, replay, anti-cheat
+3. 🔶 **Fight Night**: turnamen gugur tiap 2 hari, HTM Rp15rb, hadiah Rp200rb/100rb/50rb. Pendaftaran, check-in, bracket, WO, perebutan juara 3 sudah jalan (uji lokal). Belum: pembayaran & pencairan hadiah.
 4. ⬜ **Pembayaran HTM & pencairan hadiah**: payment gateway resmi, KYC, batas usia 18+
 5. ⬜ **Siaran final live & Hall of Fame**
 
