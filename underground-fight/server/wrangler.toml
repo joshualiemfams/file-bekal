@@ -35,4 +35,5 @@ MIDTRANS_PRODUCTION = ""
 # Rahasia (bukan di file ini):
 #   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 #   npx wrangler secret put MIDTRANS_SERVER_KEY
+#   npx wrangler secret put MIDTRANS_SIGNATURE_KEY  (bila ada di dashboard Midtrans: Settings > Access Keys)
 #   npx wrangler secret put ADMIN_TOKEN        (kata sandi panjang acak untuk endpoint /admin)

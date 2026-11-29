@@ -1,5 +1,6 @@
 // Pembayaran HTM lewat Midtrans (QRIS, Core API).
 // Kunci rahasia: npx wrangler secret put MIDTRANS_SERVER_KEY   (sandbox dulu, lalu produksi)
+// Bila dashboard menyediakan Signature Secret Key: npx wrangler secret put MIDTRANS_SIGNATURE_KEY
 // Webhook (Dashboard Midtrans -> Settings -> Payment -> Notification URL): https://<server>/payments/midtrans
 
 export const PAY_MINUTES = 15;
@@ -52,10 +53,12 @@ async function sha512hex(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Notifikasi Midtrans diverifikasi lewat signature_key = SHA512(order_id + status_code + gross_amount + ServerKey)
+// Notifikasi Midtrans diverifikasi lewat signature_key = SHA512(order_id + status_code + gross_amount + kunci).
+// Kunci = Signature Secret Key bila diisi (dashboard Midtrans versi baru), selain itu Server Key (cara lama).
 export async function verifyNotification(env, n) {
   if (!n || !n.order_id || !n.signature_key) return false;
-  const expected = await sha512hex(`${n.order_id}${n.status_code}${n.gross_amount}${env.MIDTRANS_SERVER_KEY}`);
+  const key = env.MIDTRANS_SIGNATURE_KEY || env.MIDTRANS_SERVER_KEY;
+  const expected = await sha512hex(`${n.order_id}${n.status_code}${n.gross_amount}${key}`);
   return expected === n.signature_key;
 }
 

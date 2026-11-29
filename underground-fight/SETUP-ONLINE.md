@@ -100,6 +100,7 @@ Langkah Anda:
    **Tanyakan tertulis ke Midtrans bahwa model ini diterima** sebelum go-live, dan minta aktivasi **QRIS**.
 2. Ambil **Server Key sandbox** (Dashboard → Settings → Access Keys), simpan sebagai rahasia server:
    `npx wrangler secret put MIDTRANS_SERVER_KEY` (jangan dikirim lewat chat atau ditulis di file).
+   Bila di halaman Access Keys ada **Signature Secret Key**, simpan juga: `npx wrangler secret put MIDTRANS_SIGNATURE_KEY` (dipakai untuk memverifikasi notifikasi pembayaran).
 3. Isi **Payment Notification URL** di Dashboard Midtrans: `https://<alamat-server>/payments/midtrans`.
 4. Uji di sandbox (simulator pembayaran Midtrans). Kalau sudah lancar: ganti ke Server Key produksi dan set `MIDTRANS_PRODUCTION = "1"` di `wrangler.toml`.
 5. Buat token admin: `npx wrangler secret put ADMIN_TOKEN` (kata sandi panjang acak).
