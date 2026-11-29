@@ -42,6 +42,8 @@ npm test
 
 Angka keseimbangan (dari `npm test`): satu sesi latihan tidak cukup untuk naik level; level 10 sekitar 38 kemenangan; level 100 kira-kira setahun bermain rutin.
 
+**Blackjack arcade**: melawan bandar dengan chip virtual gratis (isi ulang sampai 1.000 per hari). Chip tidak bisa dibeli, ditukar ke koin/uang, atau dikirim ke pemain lain. Sengaja **tidak** ada turnamen berbayar/berhadiah uang untuk blackjack karena hasilnya ditentukan keberuntungan kartu (masuk kategori judi).
+
 **Mode Tarung**: *Ranked* (stats disamakan, murni skill, memberi poin rank) dan *Bebas* (stats ikut dihitung). Divisi: Anak Gang → Jagoan Pasar (1100) → Preman Terminal (1250) → Raja Wilayah (1450) → Legenda Bawah Tanah (1700). Lawan bot hanya bisa membawa sampai 1449; dua divisi teratas hanya lewat Ranked online.
 
 ## Kontrol
@@ -87,6 +89,7 @@ js/rank.js      Poin rank (Elo) & divisi
 js/netcode.js   Format data online (dipakai HP dan server)
 js/config.js    Alamat server online
 js/tournament.js Jadwal, bracket, juara & hadiah Fight Night
+js/blackjack.js Blackjack arcade (chip virtual gratis)
 server.js       Server statis kecil untuk menjalankan game di komputer
 server/         Server online: Cloudflare Worker + Durable Objects (matchmaking & pertandingan), skema Supabase
 test/sim.mjs    Tes engine, latihan, dan progres

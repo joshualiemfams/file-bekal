@@ -208,4 +208,35 @@ const pay = T.payouts((() => { const b = T.buildBracket([{ id: 'a', rank: 1 }, {
 assert.deepEqual(pay.map((x) => x.amount), [200000, 100000, 50000]);
 console.log('Turnamen: bracket 2-32 peserta, bye, perebutan juara 3, hadiah: OK');
 
+// 13) Blackjack arcade (chip virtual)
+const BJ = await import('../js/blackjack.js');
+const C = (r) => ({ r, s: '♠' });
+assert.deepEqual(BJ.handValue([C('A'), C('K')]), { total: 21, soft: true });
+assert.deepEqual(BJ.handValue([C('A'), C('A'), C('9')]), { total: 21, soft: true });
+assert.deepEqual(BJ.handValue([C('A'), C('9'), C('5')]), { total: 15, soft: false });
+assert.ok(BJ.isBlackjack([C('A'), C('Q')]) && !BJ.isBlackjack([C('7'), C('7'), C('7')]));
+// strategi dasar sederhana: berdiri di 17+, atau 12-16 bila dealer menunjukkan 2-6
+let shoe = null, net = 0, hands = 200000, bjCount = 0;
+for (let i = 0; i < hands; i++) {
+  const r = new BJ.BlackjackRound(shoe, 10, rng); shoe = r.shoe;
+  const up = BJ.cardValue(r.dealer[0]);
+  while (r.state === 'player') {
+    const v = BJ.handValue(r.player).total;
+    if (v === 11 && r.player.length === 2) r.double();
+    else if (v >= 17 || (v >= 12 && up >= 2 && up <= 6)) r.stand();
+    else r.hit();
+  }
+  if (r.result.outcome === 'blackjack') bjCount++;
+  assert.ok(BJ.handValue(r.dealer).total >= 17 || r.result.outcome === 'bust' || BJ.isBlackjack(r.player) || BJ.isBlackjack(r.dealer), 'dealer main sampai 17');
+  net += r.result.payout - r.bet;
+}
+const edge = (net / (hands * 10)) * 100;
+console.log(`Blackjack: ${hands} tangan, hasil rata-rata ${edge.toFixed(2)}% per taruhan, blackjack ${(bjCount / hands * 100).toFixed(1)}%`);
+assert.ok(edge > -5 && edge < 1, 'peluang wajar seperti blackjack sungguhan');
+assert.ok(bjCount / hands > 0.04 && bjCount / hands < 0.055, 'frekuensi blackjack wajar (~4,7%)');
+const prof = { chips: 120 };
+assert.equal(BJ.dailyRefill(prof, '2026-11-29'), 880); assert.equal(prof.chips, 1000);
+assert.equal(BJ.dailyRefill(prof, '2026-11-29'), 0, 'isi ulang sekali sehari');
+prof.chips = 5000; assert.equal(BJ.dailyRefill(prof, '2026-11-30'), 0, 'tidak isi ulang bila masih banyak');
+
 console.log('OK');

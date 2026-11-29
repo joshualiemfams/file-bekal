@@ -14,6 +14,8 @@ import { divisionOf, nextDivision, botRankChange, BOT_RANK_CAP } from './rank.js
 import { RemoteMatch, packInput } from './netcode.js';
 import { SERVER_URL } from './config.js';
 import { TOURNEY, schedule as tnSchedule, rupiah } from './tournament.js';
+import { BlackjackRound, handValue, BETS, dailyRefill } from './blackjack.js';
+import { today } from './progress.js';
 import { buildFighterDef } from './progress.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
@@ -137,6 +139,7 @@ function setScene(s) {
   $('hub').hidden = s !== 'hub';
   $('reward').hidden = s !== 'reward';
   $('search').hidden = s !== 'search';
+  $('blackjack').hidden = s !== 'blackjack';
   resize();
   if (s === 'hub') renderHub();
 }
@@ -260,7 +263,7 @@ function renderHub() {
   for (const b of document.querySelectorAll('.tabs button')) b.classList.toggle('on', b.dataset.tab === game.tab);
   for (const panel of document.querySelectorAll('.tab-panel')) panel.hidden = panel.dataset.panel !== game.tab;
 
-  ({ tarung: renderTarung, turnamen: renderTurnamen, latihan: renderLatihan, skor: renderSkor, stats: renderStats, lemari: renderLemari, misi: renderMisi })[game.tab]();
+  ({ tarung: renderTarung, turnamen: renderTurnamen, blackjack: renderBlackjackTab, latihan: renderLatihan, skor: renderSkor, stats: renderStats, lemari: renderLemari, misi: renderMisi })[game.tab]();
 }
 
 function npcLevel(tier) {
@@ -799,6 +802,106 @@ $('tnCheckin').addEventListener('click', async () => {
   catch (e) { toast(e.message); }
 });
 for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => { if (b.dataset.tab === 'turnamen') tnRefresh(); });
+
+// ---------- Blackjack arcade (chip virtual gratis) ----------
+const bj = { round: null, shoe: null, bet: 25 };
+
+function ensureChips() {
+  if (typeof profile.chips !== 'number') profile.chips = 0;
+  if (!profile.bj) profile.bj = { hands: 0, wins: 0, best: 0 };
+  const added = dailyRefill(profile, today());
+  if (added) { save(); return added; }
+  return 0;
+}
+
+function renderBlackjackTab() {
+  ensureChips();
+  $('bjChipsHub').textContent = profile.chips.toLocaleString('id-ID');
+  $('bjHands').textContent = profile.bj.hands.toLocaleString('id-ID');
+  $('bjBest').textContent = profile.bj.best.toLocaleString('id-ID');
+}
+
+$('bjOpen').addEventListener('click', () => {
+  const added = ensureChips();
+  sfx.confirm();
+  bj.round = null;
+  setScene('blackjack');
+  renderTable(added ? `Chip harian +${added}!` : 'Pilih taruhan');
+});
+$('bjBack').addEventListener('click', () => {
+  if (bj.round && bj.round.state === 'player') { toast('Selesaikan dulu tangan ini.'); return; }
+  sfx.blip(); game.tab = 'blackjack'; setScene('hub');
+});
+
+const BET_COLORS = { 10: '#2f6bff', 25: '#2fd37a', 50: '#ff7a1a', 100: '#1a1026', 250: '#a23bff' };
+
+function cardEl(c, hidden) {
+  const red = c.s === '♥' || c.s === '♦';
+  return el('div', { class: `bj-card${red ? ' red' : ''}${hidden ? ' back' : ''}`, 'aria-label': hidden ? 'Kartu tertutup' : `${c.r} ${c.s}` },
+    el('span', { class: 'rk' }, c.r), el('span', { class: 'st' }, c.s));
+}
+
+function renderTable(msg, tone) {
+  const r = bj.round;
+  const playing = r && r.state === 'player';
+  $('bjChips').textContent = profile.chips.toLocaleString('id-ID');
+  $('bjBetRow').replaceChildren(...BETS.map((v) => {
+    const b = el('button', { type: 'button', class: bj.bet === v ? 'on' : '', 'aria-label': `Taruhan ${v} chip` }, String(v));
+    b.style.background = BET_COLORS[v];
+    b.disabled = playing || v > profile.chips;
+    b.onclick = () => { bj.bet = v; sfx.blip(); renderTable($('bjMsg').textContent); };
+    return b;
+  }));
+  if (bj.bet > profile.chips) bj.bet = BETS.filter((v) => v <= profile.chips).pop() || BETS[0];
+  $('bjBetInfo').textContent = r ? `Taruhan: ${r.bet} chip` : `Taruhan: ${bj.bet} chip`;
+  $('bjDealer').replaceChildren(...(r ? r.dealer.map((c, i) => cardEl(c, playing && i === 1)) : []));
+  $('bjPlayer').replaceChildren(...(r ? r.player.map((c) => cardEl(c, false)) : []));
+  $('bjPlayerVal').textContent = r ? handValue(r.player).total : '';
+  $('bjDealerVal').textContent = r ? (playing ? handValue([r.dealer[0]]).total : handValue(r.dealer).total) : '';
+  $('bjDeal').hidden = playing;
+  $('bjDeal').textContent = r ? 'Main lagi' : 'Bagi kartu';
+  $('bjHit').hidden = $('bjStand').hidden = !playing;
+  $('bjDouble').hidden = !(playing && r.canDouble(profile.chips));
+  const m = $('bjMsg');
+  m.textContent = msg; m.className = `bj-msg${tone ? ` ${tone}` : ''}`;
+}
+
+function bjSettle() {
+  const r = bj.round;
+  const { payout, label, outcome } = r.result;
+  profile.chips += payout;
+  profile.bj.hands++;
+  const gain = payout - r.bet;
+  if (gain > 0) { profile.bj.wins++; profile.bj.best = Math.max(profile.bj.best, gain); }
+  save();
+  if (outcome === 'blackjack' || outcome === 'win') sfx.bell(); else if (outcome === 'push') sfx.blip(); else sfx.thud();
+  const tone = gain > 0 ? 'win' : gain < 0 ? 'lose' : '';
+  let msg = gain > 0 ? `${label} +${gain}` : gain < 0 ? `${label} -${-gain}` : label;
+  if (profile.chips < BETS[0]) msg += ' · Chip habis, isi ulang besok';
+  renderTable(msg, tone);
+}
+
+$('bjDeal').addEventListener('click', () => {
+  if (profile.chips < bj.bet) { toast('Chip tidak cukup. Isi ulang gratis setiap hari.'); return; }
+  profile.chips -= bj.bet;
+  bj.round = new BlackjackRound(bj.shoe, bj.bet);
+  bj.shoe = bj.round.shoe;
+  sfx.whoosh();
+  if (bj.round.state === 'done') bjSettle();
+  else renderTable(bj.round.reshuffled ? 'Kartu dikocok ulang' : 'Ambil atau cukup?');
+});
+$('bjHit').addEventListener('click', () => {
+  bj.round.hit(); sfx.whoosh();
+  if (bj.round.state === 'done') bjSettle(); else renderTable('Ambil atau cukup?');
+});
+$('bjStand').addEventListener('click', () => { bj.round.stand(); bjSettle(); });
+$('bjDouble').addEventListener('click', () => {
+  const r = bj.round;
+  if (!r.canDouble(profile.chips)) return;
+  profile.chips -= r.bet;
+  r.double(); sfx.whoosh();
+  bjSettle();
+});
 
 // ---------- Hasil & hadiah ----------
 async function finishMinigame() {

@@ -69,6 +69,7 @@
           <button role="tab" data-tab="tarung" class="on">Tarung</button>
           <button role="tab" data-tab="turnamen">Fight Night</button>
           <button role="tab" data-tab="latihan">Latihan</button>
+          <button role="tab" data-tab="blackjack">Blackjack</button>
           <button role="tab" data-tab="stats">Stats <em id="pointsBadge" hidden></em></button>
           <button role="tab" data-tab="skor">Skor</button>
           <button role="tab" data-tab="lemari">Lemari</button>
@@ -143,6 +144,18 @@
           </details>
         </div>
 
+        <div class="tab-panel" data-panel="blackjack" hidden>
+          <h2>Blackjack Arcade</h2>
+          <p class="hint">Main santai melawan bandar pakai <b>chip virtual gratis</b>. Chip diisi ulang sampai 1.000 setiap hari.</p>
+          <div class="prizes">
+            <div><small>Chip kamu</small><b id="bjChipsHub">0</b></div>
+            <div><small>Tangan dimainkan</small><b id="bjHands">0</b></div>
+            <div><small>Menang terbesar</small><b id="bjBest">0</b></div>
+          </div>
+          <div class="row"><button id="bjOpen" class="btn big">Main Blackjack</button></div>
+          <p class="hint small">Chip hanya untuk hiburan: tidak bisa dibeli, tidak bisa ditukar ke koin atau uang, dan tidak bisa dikirim ke pemain lain.</p>
+        </div>
+
         <div class="tab-panel" data-panel="latihan" hidden>
           <h2>Sasana</h2>
           <p class="hint">Minigame latihan memberi XP dan koin, dan skor terbaikmu masuk papan skor mingguan. <b id="bonusLeft">3</b> sesi pertama hari ini dapat <b>XP x2</b>.</p>
@@ -202,6 +215,35 @@
       <p id="searchInfo" class="lead"></p>
       <p id="searchNote" class="hint"></p>
       <div class="row center"><button id="searchCancel" class="btn ghost">Batal</button></div>
+    </div>
+  </section>
+
+  <!-- Meja blackjack -->
+  <section id="blackjack" class="screen" hidden>
+    <div class="bj-table">
+      <header class="bj-top">
+        <button id="bjBack" class="btn ghost small">◀ Markas</button>
+        <div class="bj-chips"><span class="chip-ico"></span><b id="bjChips">0</b></div>
+      </header>
+      <div class="bj-area">
+        <p class="bj-label">BANDAR <span id="bjDealerVal"></span></p>
+        <div id="bjDealer" class="bj-hand"></div>
+      </div>
+      <p id="bjMsg" class="bj-msg" aria-live="polite">Pilih taruhan</p>
+      <div class="bj-area">
+        <div id="bjPlayer" class="bj-hand"></div>
+        <p class="bj-label">KAMU <span id="bjPlayerVal"></span></p>
+      </div>
+      <div class="bj-controls">
+        <div id="bjBetRow" class="bj-bets"></div>
+        <p id="bjBetInfo" class="bj-betinfo"></p>
+        <div class="bj-actions">
+          <button id="bjDeal" class="btn big">Bagi kartu</button>
+          <button id="bjHit" class="btn big" hidden>Ambil</button>
+          <button id="bjStand" class="btn big" hidden>Cukup</button>
+          <button id="bjDouble" class="btn big online" hidden>Double</button>
+        </div>
+      </div>
     </div>
   </section>
 
