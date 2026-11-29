@@ -8,6 +8,7 @@ const BUFFER = 6; // frame input buffer
 const ROUND_TIME = 60; // detik
 const ROUNDS_TO_WIN = 2;
 const MAX_ROUNDS = 5;
+export const TAHAN_LIVES = 6; // latihan bertahan berakhir setelah kena 6 kali
 
 export const BUTTONS = ['punch', 'kick', 'special', 'dodge'];
 
@@ -21,7 +22,7 @@ export function createFighter(def, side) {
     hp: def.hp, meter: 0, state: 'idle', st: 0, move: null, moveName: null,
     hasHit: false, stun: 0, combo: 0, airUsed: false, dodgeCd: 0, invuln: 0,
     wins: 0, flash: 0, prev: blankInput(), buf: {}, attackId: 0,
-    stats: { hits: 0, maxCombo: 0, damage: 0, blocked: 0 },
+    stats: { hits: 0, maxCombo: 0, damage: 0, blocked: 0, specials: 0, taken: 0, kos: 0 },
   };
 }
 
@@ -50,6 +51,7 @@ function startMove(f, name, ev) {
   setState(f, 'attack');
   if (name === 'special') {
     f.meter -= m.cost;
+    f.stats.specials++;
     ev.push({ type: 'special', who: f.side, x: f.x, y: f.y - 120 });
   } else {
     ev.push({ type: 'whoosh', who: f.side });
@@ -59,6 +61,12 @@ function startMove(f, name, ev) {
 
 // Kendali per fighter berdasarkan input.
 function control(f, inp, ev) {
+  if (f.def.bag) {
+    f.vx = 0;
+    if (f.state === 'hitstun' && ++f.st >= f.stun) setState(f, 'idle');
+    if (f.flash > 0) f.flash--;
+    return;
+  }
   // Edge detection & buffer
   for (const b of BUTTONS) {
     if (inp[b] && !f.prev[b]) f.buf[b] = BUFFER;
@@ -194,6 +202,7 @@ function physics(f, ev) {
 }
 
 export function hurtbox(f) {
+  if (f.def.bag) return { l: f.x - 34, r: f.x + 34, t: f.y - 200, b: f.y - 30 };
   if (f.invuln > 0 || f.state === 'down' || f.state === 'ko') return null;
   const s = f.def.scale;
   const h = f.state === 'jump' ? 135 : f.state === 'dodge' ? 120 : 168;
@@ -247,6 +256,28 @@ function resolveHit(att, def, m, hb, match) {
 
   const scaling = Math.max(0.4, 1 - def.combo * 0.12);
   const dmg = Math.round(m.dmg * scaling);
+  const power0 = att.moveName === 'special' ? 3 : m.dmg >= 80 ? 2 : 1;
+  if (def.def.bag) {
+    // samsak: tidak bisa kalah, hanya menghitung damage & combo
+    if (def.state !== 'hitstun') def.combo = 0;
+    def.combo++;
+    def.flash = 5;
+    att.stats.hits++;
+    att.stats.damage += dmg;
+    att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
+    att.meter = Math.min(100, att.meter + m.meter);
+    setState(def, 'hitstun');
+    def.stun = m.hitstun + 6;
+    def.swing = (def.swing || 0) + att.facing * (2 + power0 * 3);
+    match.hitstop = m.hitstop || 6;
+    ev.push({ type: 'hit', who: def.side, x: cx, y: cy, fx: m.fx, power: power0, combo: def.combo, dmg });
+    return;
+  }
+  def.stats.taken++;
+  if (match.training === 'tahan' && def.side === 0) {
+    // latihan bertahan: darah tidak habis, yang dihitung jumlah kena
+    def.hp = def.def.hp + dmg;
+  }
   def.hp = Math.max(0, def.hp - dmg);
   def.combo++;
   def.flash = 5;
@@ -254,7 +285,7 @@ function resolveHit(att, def, m, hb, match) {
   att.stats.damage += dmg;
   att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
   att.meter = Math.min(100, att.meter + m.meter);
-  def.meter = Math.min(100, def.meter + dmg * 0.05);
+  def.meter = Math.min(100, def.meter + dmg * 0.05 * (def.def.meterGain || 1));
   def.move = null;
 
   const w = def.def.weight;
@@ -282,8 +313,7 @@ function resolveHit(att, def, m, hb, match) {
   }
   match.hitstop = m.hitstop || 7;
   pushOffWall(att, def, m);
-  const power = att.moveName === 'special' ? 3 : m.dmg >= 80 ? 2 : 1;
-  ev.push({ type: 'hit', who: def.side, x: cx, y: cy, fx: m.fx, power, combo: def.combo });
+  ev.push({ type: 'hit', who: def.side, x: cx, y: cy, fx: m.fx, power: power0, combo: def.combo, dmg });
 }
 
 function pushOffWall(att, def, m) {
@@ -294,6 +324,14 @@ function pushOffWall(att, def, m) {
 
 function separate(a, b) {
   if (a.state === 'ko' || b.state === 'ko') return;
+  if (a.def.bag || b.def.bag) {
+    const bag = a.def.bag ? a : b, f = a.def.bag ? b : a;
+    const minD = 30 * f.def.scale + 34;
+    const dx = f.x - bag.x;
+    if (Math.abs(dx) < minD) f.x = bag.x + (dx === 0 ? -1 : sgn(dx)) * minD;
+    f.x = Math.max(STAGE.left, Math.min(STAGE.right, f.x));
+    return;
+  }
   const minD = 30 * a.def.scale + 30 * b.def.scale;
   const dx = b.x - a.x;
   if (Math.abs(dx) >= minD || Math.abs(a.y - b.y) > 110) return;
@@ -318,7 +356,10 @@ function autoFace(f, o) {
 
 // ---------- Match ----------
 export class Match {
-  constructor(defA, defB) {
+  // opts.training: 'samsak' | 'tahan' (latihan 1 sesi, tanpa ronde)
+  constructor(defA, defB, opts = {}) {
+    this.training = opts.training || null;
+    this.roundTime = opts.roundTime || ROUND_TIME;
     this.fighters = [createFighter(defA, 0), createFighter(defB, 1)];
     this.round = 0;
     this.events = [];
@@ -331,8 +372,8 @@ export class Match {
     this.round++;
     const [a, b] = this.fighters;
     resetFighter(a, 300, 1);
-    resetFighter(b, 660, -1);
-    this.timer = ROUND_TIME * FPS;
+    resetFighter(b, this.training === 'samsak' ? 600 : 660, -1);
+    this.timer = this.roundTime * FPS;
     this.phase = 'intro';
     this.phaseT = 0;
     this.hitstop = 0;
@@ -380,7 +421,15 @@ export class Match {
     autoFace(a, b);
     autoFace(b, a);
 
-    if (this.phase === 'fight') {
+    if (this.phase === 'fight' && this.training) {
+      this.timer--;
+      const over = this.timer <= 0 || (this.training === 'tahan' && a.stats.taken >= TAHAN_LIVES);
+      if (over) {
+        this.phase = 'matchEnd';
+        this.result = { winner: 0, training: this.training };
+        this.events.push({ type: 'matchEnd', winner: 0 });
+      }
+    } else if (this.phase === 'fight') {
       this.timer--;
       const koA = a.hp <= 0, koB = b.hp <= 0;
       if (koA || koB) {
@@ -411,7 +460,10 @@ export class Match {
     this.phaseT = 0;
     this.roundWinner = winner;
     if (winner === -1) { this.fighters[0].wins++; this.fighters[1].wins++; }
-    else this.fighters[winner].wins++;
+    else {
+      this.fighters[winner].wins++;
+      if (how === 'ko') this.fighters[winner].stats.kos++;
+    }
     if (how === 'ko') this.slow = 90;
     this.events.push({ type: 'roundEnd', winner, how });
   }

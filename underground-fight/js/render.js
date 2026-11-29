@@ -95,7 +95,7 @@ function attackPose(f) {
   const s = 1; // reach sudah dalam skala petarung, gambar ikut skala
   const R = m.reach * s;
   const name = f.moveName;
-  const id = f.def.id;
+  const kind = m.kind;
 
   if (name === 'punch' || name === 'airPunch') {
     const air = name === 'airPunch';
@@ -122,14 +122,14 @@ function attackPose(f) {
     });
   }
   // special
-  if (id === 'jago') {
+  if (kind === 'uppercut') {
     if (ph === 'startup') return P({ hip: [0, -62], neck: [8, -108], head: [12, -138], elbowF: [24, -70], fistF: [30, -58], kneeF: [24, -30], kneeB: [-16, -30] });
     return P({
       hip: [0, -84], neck: [6, -134], head: [8, -166], elbowF: [24, -162], fistF: [26, -206],
       elbowB: [-8, -110], fistB: [6, -128], kneeF: [22, -62], footF: [14, -28], kneeB: [-8, -46], footB: [-18, -10],
     });
   }
-  if (id === 'kilat') {
+  if (kind === 'flyingKick') {
     if (ph === 'startup') return P({ hip: [-6, -70], neck: [-16, -118], head: [-22, -148], kneeF: [22, -78], footF: [6, -60] });
     const ext = ph === 'active' ? 1 : 1 - k;
     return P({
@@ -177,53 +177,77 @@ function chain(ctx, pts, w, colorA, colorB) {
 }
 
 // ---------------- Kepala ----------------
-export function drawHead(ctx, def, x, y, look, expr, t, flash) {
-  const st = def.style;
-  const skin = flash ? '#ffffff' : st.skin;
-  const r = def.id === 'raja' ? 27 : 24;
+// look: tampilan hasil kosmetik (lihat cosmetics.js composeLook)
+export function drawHead(ctx, look, x, y, lookDir, expr, t, flash) {
+  const skin = flash ? '#ffffff' : look.skin;
+  const hairC = flash ? '#ffffff' : (look.hairColor || '#1a0f0a');
+  const headC = flash ? '#ffffff' : (look.headColor || '#ff3b3b');
+  const r = look.build === 'big' ? 27 : 24;
   ctx.save();
   ctx.translate(x, y);
-  // rambut belakang / kuncir
-  if (def.id === 'kilat') {
+  // rambut belakang / ekor ikat kepala
+  if (look.hair === 'kuncir') {
     const sw = Math.sin(t * 0.2) * 6;
-    limb(ctx, [-16, -6], [-40, 6 + sw], 12, st.hair);
-    blob(ctx, -44, 10 + sw, 9, st.band);
+    limb(ctx, [-16, -6], [-40, 6 + sw], 12, hairC);
+    blob(ctx, -44, 10 + sw, 9, headC);
   }
-  if (def.id === 'jago') {
+  if (look.head === 'ikat') {
     const sw = Math.sin(t * 0.25) * 5;
-    limb(ctx, [-20, -10], [-40, -2 + sw], 7, st.band);
-    limb(ctx, [-20, -6], [-36, 10 + sw], 7, st.band);
+    limb(ctx, [-20, -10], [-40, -2 + sw], 7, headC);
+    limb(ctx, [-20, -6], [-36, 10 + sw], 7, headC);
   }
   blob(ctx, 0, 0, r, skin);
-  // telinga
-  blob(ctx, -10, 4, 7, skin);
-  // rambut / aksesori
-  if (def.id === 'jago') {
-    ctx.fillStyle = st.hair; ctx.strokeStyle = INK; ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-24, -4);
-    for (let i = 0; i <= 6; i++) ctx.lineTo(-24 + i * 8, i % 2 ? -36 : -22);
-    ctx.lineTo(24, -6); ctx.quadraticCurveTo(0, -18, -24, -4);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = st.band;
-    ctx.beginPath(); ctx.rect(-25, -14, 50, 9); ctx.fill(); ctx.stroke();
-  } else if (def.id === 'kilat') {
-    ctx.fillStyle = st.band; ctx.strokeStyle = INK; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, -2, r + 1, Math.PI * 1.02, Math.PI * 1.98); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = st.trim;
-    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(i * 8, -14 + Math.abs(i) * 2, 2.2, 0, 7); ctx.fill(); }
-  } else {
-    // botak mengkilap
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.beginPath(); ctx.ellipse(-4, -16, 8, 4, -0.4, 0, 7); ctx.fill();
+  blob(ctx, -10, 4, 7, skin); // telinga
+  ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  // rambut
+  if (look.head !== 'kupluk' && look.head !== 'bandana') {
+    ctx.fillStyle = hairC;
+    if (look.hair === 'spiky') {
+      ctx.beginPath();
+      ctx.moveTo(-24, -4);
+      for (let i = 0; i <= 6; i++) ctx.lineTo(-24 + i * 8, i % 2 ? -36 : -22);
+      ctx.lineTo(24, -6); ctx.quadraticCurveTo(0, -18, -24, -4);
+      ctx.fill(); ctx.stroke();
+    } else if (look.hair === 'mohawk') {
+      ctx.beginPath();
+      ctx.moveTo(-18, -14);
+      for (let i = 0; i <= 5; i++) ctx.lineTo(-18 + i * 7, i % 2 ? -44 : -30);
+      ctx.lineTo(18, -16); ctx.quadraticCurveTo(0, -24, -18, -14);
+      ctx.fill(); ctx.stroke();
+    } else if (look.hair === 'cepak' || look.hair === 'kuncir') {
+      ctx.beginPath(); ctx.arc(0, -1, r + 1, Math.PI * 1.04, Math.PI * 1.96); ctx.quadraticCurveTo(4, -12, -r, -4); ctx.fill(); ctx.stroke();
+    } else if (look.hair === 'botak') {
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath(); ctx.ellipse(-4, -16, 8, 4, -0.4, 0, 7); ctx.fill();
+    }
   }
-  // wajah
-  const ex = 9 + look * 2;
+  // aksesori kepala
+  if (look.head === 'ikat') {
+    ctx.fillStyle = headC;
+    ctx.beginPath(); ctx.rect(-25, -14, 50, 9); ctx.fill(); ctx.stroke();
+  } else if (look.head === 'bandana') {
+    ctx.fillStyle = headC;
+    ctx.beginPath(); ctx.arc(0, -2, r + 1, Math.PI * 1.02, Math.PI * 1.98); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = flash ? '#fff' : '#ffcf33';
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(i * 8, -14 + Math.abs(i) * 2, 2.2, 0, 7); ctx.fill(); }
+  } else if (look.head === 'kupluk') {
+    ctx.fillStyle = headC;
+    ctx.beginPath(); ctx.arc(0, -4, r + 2, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(-r - 3, -10, 2 * r + 6, 9, 4); ctx.fill(); ctx.stroke();
+    blob(ctx, 0, -r - 6, 6, flash ? '#fff' : '#ffffff');
+  }
+  // mata
+  const ex = 9 + lookDir * 2;
   if (expr === 'ko') {
     ctx.strokeStyle = INK; ctx.lineWidth = 3;
     for (const ox of [ex - 4, ex + 9]) {
       ctx.beginPath(); ctx.moveTo(ox - 4, -6); ctx.lineTo(ox + 4, 2); ctx.moveTo(ox + 4, -6); ctx.lineTo(ox - 4, 2); ctx.stroke();
     }
+  } else if (look.face === 'kacamata') {
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.roundRect(ex - 11, -8, 12, 9, 3); ctx.roundRect(ex + 3, -8, 12, 9, 3); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ex - 14, -6); ctx.lineTo(ex + 15, -6); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(ex - 8, -7, 3, 3); ctx.fillRect(ex + 6, -7, 3, 3);
   } else {
     for (const ox of [ex - 4, ex + 9]) {
       ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
@@ -231,7 +255,6 @@ export function drawHead(ctx, def, x, y, look, expr, t, flash) {
       ctx.fillStyle = INK;
       ctx.beginPath(); ctx.arc(ox + 1.5, -1, 2.2, 0, 7); ctx.fill();
     }
-    // alis
     ctx.strokeStyle = INK; ctx.lineWidth = 3.5;
     ctx.beginPath();
     const angry = expr === 'hurt' ? -1 : 1;
@@ -239,10 +262,20 @@ export function drawHead(ctx, def, x, y, look, expr, t, flash) {
     ctx.moveTo(ex + 4, -8 + angry * 2); ctx.lineTo(ex + 13, -10 - angry * 2);
     ctx.stroke();
   }
-  // kumis Raja Kos
-  if (def.id === 'raja') {
-    ctx.fillStyle = '#2b1b12'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+  // wajah
+  if (look.face === 'jenggot') {
+    ctx.fillStyle = hairC; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-6, 6); ctx.quadraticCurveTo(ex + 4, 40, r - 2, 6); ctx.quadraticCurveTo(ex + 4, 18, -6, 6); ctx.fill(); ctx.stroke();
+  }
+  if (look.face === 'kumis') {
+    ctx.fillStyle = hairC; ctx.strokeStyle = INK; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(ex + 3, 9, 13, 5, 0, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  if (look.face === 'plester') {
+    ctx.save(); ctx.translate(ex + 14, 6); ctx.rotate(0.5);
+    ctx.fillStyle = flash ? '#fff' : '#f2d2a9'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+    ctx.fillRect(-7, -3, 14, 6); ctx.strokeRect(-7, -3, 14, 6);
+    ctx.restore();
   }
   // mulut
   ctx.fillStyle = '#7a1a2a'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
@@ -252,7 +285,7 @@ export function drawHead(ctx, def, x, y, look, expr, t, flash) {
     ctx.beginPath(); ctx.ellipse(ex + 5, 14, 7, 5, 0, 0, 7); ctx.fill(); ctx.stroke();
   } else if (expr === 'happy') {
     ctx.beginPath(); ctx.arc(ex + 4, 11, 7, 0.1, Math.PI - 0.1); ctx.fill(); ctx.stroke();
-  } else if (def.id !== 'raja') {
+  } else if (look.face !== 'kumis') {
     ctx.beginPath(); ctx.moveTo(ex - 2, 14); ctx.lineTo(ex + 10, 12); ctx.stroke();
   }
   ctx.restore();
@@ -262,9 +295,8 @@ export function drawHead(ctx, def, x, y, look, expr, t, flash) {
 const rstate = new WeakMap();
 
 export function drawFighter(ctx, f, opp, t, floorY = STAGE.floor) {
-  const def = f.def;
-  const st = def.style;
-  const s = def.scale;
+  if (f.def.bag) return drawBag(ctx, f, t);
+  const s = f.def.scale;
   let rs = rstate.get(f);
   const target = targetPose(f, t);
   if (!rs) { rs = { pose: target, koAng: 0, trail: [] }; rstate.set(f, rs); }
@@ -274,17 +306,16 @@ export function drawFighter(ctx, f, opp, t, floorY = STAGE.floor) {
     rs.pose[j][1] = lerp(rs.pose[j][1], target[j][1], snap);
   }
   const lying = f.state === 'ko' || f.state === 'down';
-  rs.koAng = lerp(rs.koAng, lying && f.y >= STAGE.floor - 2 ? Math.PI / 2 : lying ? 0.6 : 0, 0.2);
+  rs.koAng = lerp(rs.koAng, lying && f.y >= floorY - 2 ? Math.PI / 2 : lying ? 0.6 : 0, 0.2);
   const p = rs.pose;
   const flash = f.flash > 0 && f.flash % 2 === 1;
-  const C = (c) => (flash ? '#ffffff' : c);
 
   // bayangan
   const air = clamp((floorY - f.y) / 200, 0, 1);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath(); ctx.ellipse(f.x, floorY + 4, 46 * s * (1 - air * 0.5), 9 * (1 - air * 0.5), 0, 0, 7); ctx.fill();
 
-  // afterimage saat menghindar / jurus
+  // bayangan gerak saat menghindar / jurus
   const ghost = f.state === 'dodge' || (f.state === 'attack' && f.moveName === 'special');
   if (ghost && t % 3 === 0) rs.trail.push({ x: f.x, y: f.y, life: 10 });
   rs.trail = rs.trail.filter((g) => --g.life > 0);
@@ -295,7 +326,7 @@ export function drawFighter(ctx, f, opp, t, floorY = STAGE.floor) {
     ctx.translate(ox, oy);
     ctx.scale(f.facing * s, s);
     if (rs.koAng > 0.01) { ctx.translate(0, -8 * Math.sin(rs.koAng)); ctx.rotate(-rs.koAng); }
-    drawBody(ctx, def, p, C, f, opp, t, flash);
+    drawBody(ctx, f.def.look, p, f, opp, t, flash);
     ctx.restore();
   };
   for (const g of rs.trail) body(g.life / 30, g.x, g.y);
@@ -303,79 +334,193 @@ export function drawFighter(ctx, f, opp, t, floorY = STAGE.floor) {
   body(blink ? 0.55 : f.state === 'dodge' ? 0.75 : 1, f.x, f.y);
 }
 
-function drawBody(ctx, def, p, C, f, opp, t, flash) {
-  const st = def.style;
-  const skin = C(st.skin);
-  const shade = C(st.skinShade);
-  const topC = st.top ? C(st.top) : skin;
-  const legW = def.id === 'raja' ? 17 : 14;
-  const armW = def.id === 'raja' ? 15 : 12;
-  const gloveR = def.id === 'jago' ? 14 : def.id === 'raja' ? 12 : 9.5;
+const BUILD = {
+  slim: { torso: 26, leg: 13, arm: 11 },
+  normal: { torso: 32, leg: 14, arm: 12 },
+  big: { torso: 42, leg: 17, arm: 15, belly: true },
+};
+
+function darker(hex, k = 0.78) {
+  if (!hex || hex[0] !== '#') return hex;
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v) => Math.round(v * k).toString(16).padStart(2, '0');
+  return `#${c(n >> 16)}${c((n >> 8) & 255)}${c(n & 255)}`;
+}
+
+function drawBody(ctx, look, p, f, opp, t, flash) {
+  const C = (c) => (flash ? '#ffffff' : c);
+  const B = BUILD[look.build] || BUILD.normal;
+  const skin = C(look.skin);
+  const shade = C(darker(look.skin));
+  const top = look.top || 'none';
+  const topC = C(look.topColor || '#ffffff');
+  const topShade = C(darker(look.topColor || '#ffffff'));
+  const shorts = C(look.shorts || '#8a8399');
+  const sleeveFull = top === 'silat' || top === 'jaket';
+  const sleeveShort = top === 'kaos';
 
   // kaki belakang
-  limb(ctx, p.hip, p.kneeB, legW + 3, C(st.shorts));
-  limb(ctx, p.kneeB, p.footB, legW, shade);
-  shoe(ctx, p.footB, C(st.shoes), def);
+  limb(ctx, p.hip, p.kneeB, B.leg + 3, shorts);
+  limb(ctx, p.kneeB, p.footB, B.leg, shade);
+  foot(ctx, p.footB, look, shade, flash);
   // lengan belakang
-  chain(ctx, [p.neck, p.elbowB, p.fistB], armW, shade);
-  blob(ctx, p.fistB[0], p.fistB[1], gloveR * 0.95, C(shadeOf(st.gloves, def)));
+  arm(ctx, p.neck, p.elbowB, p.fistB, B.arm, shade, sleeveFull, sleeveShort, topShade);
+  tattooArm(ctx, look, p.neck, p.elbowB, p.fistB, sleeveFull, sleeveShort, flash);
+  hand(ctx, p.fistB, look, shade, true, flash);
 
   // badan
-  limb(ctx, p.hip, p.neck, st.torso, topC);
-  if (st.belly) {
+  limb(ctx, p.hip, p.neck, B.torso, top === 'none' ? skin : topC);
+  if (B.belly) {
     const mx = (p.hip[0] + p.neck[0]) / 2 + 10, my = (p.hip[1] + p.neck[1]) / 2 + 6;
-    blob(ctx, mx, my, 26, topC, 24);
+    blob(ctx, mx, my, 26, top === 'none' ? skin : topC, 24);
     ctx.fillStyle = flash ? '#fff' : 'rgba(255,255,255,0.25)';
     ctx.beginPath(); ctx.ellipse(mx + 8, my - 6, 7, 4, -0.5, 0, 7); ctx.fill();
   }
-  if (def.id === 'jago') {
-    // dada telanjang + garis otot
+  const mx = (p.hip[0] + p.neck[0]) / 2, my = (p.hip[1] + p.neck[1]) / 2;
+  if (top === 'none') {
     ctx.strokeStyle = shade; ctx.lineWidth = 2.5;
-    const mx = (p.hip[0] + p.neck[0]) / 2, my = (p.hip[1] + p.neck[1]) / 2;
     ctx.beginPath(); ctx.arc(mx + 6, my - 10, 7, 0.2, Math.PI - 0.2); ctx.stroke();
-  }
-  if (def.id === 'kilat') {
-    // sabuk silat
-    const mx = lerp(p.hip[0], p.neck[0], 0.2), my = lerp(p.hip[1], p.neck[1], 0.2);
-    limb(ctx, [mx - 14, my], [mx + 14, my], 7, C(st.trim));
-    limb(ctx, [mx - 8, my + 2], [mx - 20, my + 18], 5, C(st.trim));
+    tattooAt(ctx, look.tattoo, mx + 4, my - 2, 0, 1.2, flash);
+  } else if (top === 'singlet') {
+    ctx.strokeStyle = skin; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(p.neck[0] + 8, p.neck[1] + 4); ctx.lineTo(p.neck[0] + 12, p.neck[1] + 14); ctx.stroke();
+  } else if (top === 'silat') {
+    const bx = lerp(p.hip[0], p.neck[0], 0.2), by = lerp(p.hip[1], p.neck[1], 0.2);
+    limb(ctx, [bx - 14, by], [bx + 14, by], 7, C(look.trim || '#ffcf33'));
+    limb(ctx, [bx - 8, by + 2], [bx - 20, by + 18], 5, C(look.trim || '#ffcf33'));
+  } else if (top === 'jaket') {
+    ctx.strokeStyle = C(darker(look.topColor, 0.6)); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(p.neck[0] + 6, p.neck[1] + 6); ctx.lineTo(lerp(p.hip[0], p.neck[0], 0.15) + 6, lerp(p.hip[1], p.neck[1], 0.15)); ctx.stroke();
+    limb(ctx, [p.neck[0] - 10, p.neck[1] + 2], [p.neck[0] + 12, p.neck[1] + 2], 8, topShade);
+  } else if (top === 'kaos') {
+    limb(ctx, [p.neck[0] - 6, p.neck[1] + 3], [p.neck[0] + 10, p.neck[1] + 3], 4, topShade);
   }
   // celana
-  blob(ctx, p.hip[0], p.hip[1] + 4, st.torso * 0.62, C(st.shorts), st.torso * 0.48);
-  ctx.strokeStyle = C(st.trim); ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(p.hip[0] - st.torso * 0.5, p.hip[1] - 6); ctx.lineTo(p.hip[0] + st.torso * 0.5, p.hip[1] - 6); ctx.stroke();
+  blob(ctx, p.hip[0], p.hip[1] + 4, B.torso * 0.62, shorts, B.torso * 0.48);
+  ctx.strokeStyle = C(look.trim || '#b9b2c9'); ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(p.hip[0] - B.torso * 0.5, p.hip[1] - 6); ctx.lineTo(p.hip[0] + B.torso * 0.5, p.hip[1] - 6); ctx.stroke();
 
   // kaki depan
-  limb(ctx, p.hip, p.kneeF, legW + 3, C(st.shorts));
-  limb(ctx, p.kneeF, p.footF, legW, skin);
-  shoe(ctx, p.footF, C(st.shoes), def);
+  limb(ctx, p.hip, p.kneeF, B.leg + 3, shorts);
+  limb(ctx, p.kneeF, p.footF, B.leg, skin);
+  foot(ctx, p.footF, look, skin, flash);
 
   // kepala
   const expr = f.state === 'ko' ? 'ko' : f.state === 'hitstun' || f.state === 'down' ? 'hurt' : f.state === 'win' ? 'happy' : f.state === 'attack' ? 'shout' : 'normal';
-  const look = opp ? clamp((opp.y - f.y) / 200, -1, 1) : 0;
-  drawHead(ctx, def, p.head[0], p.head[1], look, expr, t, flash);
+  const lookDir = opp ? clamp((opp.y - f.y) / 200, -1, 1) : 0;
+  drawHead(ctx, look, p.head[0], p.head[1], lookDir, expr, t, flash);
 
   // lengan depan
-  chain(ctx, [p.neck, p.elbowF, p.fistF], armW, skin);
-  if (def.id === 'raja') {
-    limb(ctx, lerp2(p.elbowF, p.fistF, 0.7), lerp2(p.elbowF, p.fistF, 0.75), armW + 2, C(st.band));
+  arm(ctx, p.neck, p.elbowF, p.fistF, B.arm, skin, sleeveFull, sleeveShort, topC);
+  tattooArm(ctx, look, p.neck, p.elbowF, p.fistF, sleeveFull, sleeveShort, flash);
+  hand(ctx, p.fistF, look, skin, false, flash);
+}
+
+function arm(ctx, sh, el, fi, w, skin, full, short, topC) {
+  limb(ctx, sh, el, w, full ? topC : skin);
+  limb(ctx, el, fi, w * 0.9, full ? topC : skin);
+  if (short) limb(ctx, sh, lerp2(sh, el, 0.5), w + 5, topC);
+}
+
+function tattooArm(ctx, look, sh, el, fi, full, short, flash) {
+  if (!look.tattoo || look.tattoo === 'none' || full) return;
+  const [a, b] = short ? [el, fi] : [sh, el];
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const m = lerp2(a, b, short ? 0.45 : 0.6);
+  tattooAt(ctx, look.tattoo, m[0], m[1], ang, 0.8, flash);
+}
+
+function tattooAt(ctx, kind, x, y, ang, sc, flash) {
+  if (!kind || kind === 'none') return;
+  const ink = flash ? '#ddd' : '#2a1f4a';
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc, sc);
+  ctx.lineWidth = 1.6; ctx.strokeStyle = ink; ctx.fillStyle = ink;
+  switch (kind) {
+    case 'bintang': star(ctx, 0, 0, 5, ink); break;
+    case 'mawar':
+      ctx.fillStyle = flash ? '#eee' : '#d81b4a'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = flash ? '#eee' : '#2f9b4a'; ctx.beginPath(); ctx.ellipse(-6, 2, 3, 1.6, 0.4, 0, 7); ctx.fill();
+      break;
+    case 'tribal':
+      ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-9, 0);
+      for (let i = 0; i < 6; i++) ctx.lineTo(-9 + i * 3.6, i % 2 ? -4 : 4);
+      ctx.stroke(); break;
+    case 'ibu':
+      ctx.fillStyle = flash ? '#eee' : '#d81b4a';
+      ctx.beginPath(); ctx.moveTo(0, 4); ctx.bezierCurveTo(-9, -2, -4, -8, 0, -3); ctx.bezierCurveTo(4, -8, 9, -2, 0, 4); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 4px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('IBU', 0, 0.5);
+      break;
+    case 'naga':
+      ctx.strokeStyle = flash ? '#eee' : '#1f8a4a'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-10, 0);
+      ctx.bezierCurveTo(-6, -6, -2, 6, 2, 0); ctx.bezierCurveTo(5, -5, 8, 3, 10, -1); ctx.stroke();
+      ctx.fillStyle = flash ? '#eee' : '#d81b1b'; ctx.beginPath(); ctx.arc(10, -1, 2, 0, 7); ctx.fill();
+      break;
+    case 'mahkota':
+      ctx.fillStyle = flash ? '#eee' : '#ffcc33';
+      ctx.beginPath(); ctx.moveTo(-6, 3); ctx.lineTo(-6, -3); ctx.lineTo(-3, 0); ctx.lineTo(0, -5); ctx.lineTo(3, 0); ctx.lineTo(6, -3); ctx.lineTo(6, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      break;
   }
-  blob(ctx, p.fistF[0], p.fistF[1], gloveR, C(st.gloves));
-  if (def.id === 'jago') {
-    ctx.fillStyle = flash ? '#fff' : 'rgba(255,255,255,0.55)';
-    ctx.beginPath(); ctx.ellipse(p.fistF[0] + 3, p.fistF[1] - 5, 5, 3, -0.4, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function hand(ctx, pt, look, skin, back, flash) {
+  const c = flash ? '#fff' : (back ? darker(look.handsColor || '#fff') : look.handsColor || '#fff');
+  if (look.hands === 'tinju') {
+    blob(ctx, pt[0], pt[1], back ? 13 : 14, c);
+    if (!back) {
+      ctx.fillStyle = flash ? '#fff' : 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.ellipse(pt[0] + 3, pt[1] - 5, 5, 3, -0.4, 0, 7); ctx.fill();
+    }
+  } else if (look.hands === 'perban') {
+    blob(ctx, pt[0], pt[1], 10, c);
+    ctx.strokeStyle = flash ? '#fff' : 'rgba(26,16,38,0.35)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(pt[0] - 7, pt[1] - 3); ctx.lineTo(pt[0] + 7, pt[1] + 1); ctx.moveTo(pt[0] - 7, pt[1] + 2); ctx.lineTo(pt[0] + 6, pt[1] + 6); ctx.stroke();
+  } else {
+    blob(ctx, pt[0], pt[1], 10.5, skin);
+  }
+}
+
+function foot(ctx, pt, look, skin, flash) {
+  ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  const c = flash ? '#fff' : look.feetColor || '#ffffff';
+  if (look.feet === 'sepatu') {
+    ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(pt[0] + 6, pt[1] - 5, 13, 7, 0, 0, 7); ctx.fill(); ctx.stroke();
+  } else if (look.feet === 'sandal') {
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(pt[0] + 6, pt[1] - 5, 11, 5, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(pt[0] + 6, pt[1] + 1, 15, 3.5, 0, 0, 7); ctx.fill(); ctx.stroke();
+  } else {
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.ellipse(pt[0] + 6, pt[1] - 4, 12, 5.5, 0, 0, 7); ctx.fill(); ctx.stroke();
   }
 }
 
 function lerp2(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]; }
-function shadeOf(c, def) { return def.id === 'raja' ? def.style.skinShade : c; }
 
-function shoe(ctx, foot, color, def) {
-  ctx.fillStyle = color; ctx.strokeStyle = INK; ctx.lineWidth = 3;
-  ctx.beginPath();
-  if (def.id === 'raja') ctx.ellipse(foot[0] + 6, foot[1] - 3, 15, 5, 0, 0, 7); // sandal jepit
-  else ctx.ellipse(foot[0] + 6, foot[1] - 5, 13, 7, 0, 0, 7);
-  ctx.fill(); ctx.stroke();
+// ---------------- Samsak ----------------
+const bagState = new WeakMap();
+function drawBag(ctx, f, t) {
+  let st = bagState.get(f);
+  if (!st) { st = { ang: 0, vel: 0 }; bagState.set(f, st); }
+  if (f.swing) { st.vel += f.swing * 0.006; f.swing = 0; }
+  st.vel += -st.ang * 0.02; st.vel *= 0.96; st.ang += st.vel;
+  const flash = f.flash > 0 && f.flash % 2 === 1;
+  const topY = 10, bagTop = f.y - 205, bagBot = f.y - 30;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(f.x + st.ang * 300, STAGE.floor + 4, 40, 8, 0, 0, 7); ctx.fill();
+  ctx.save();
+  ctx.translate(f.x, topY); ctx.rotate(st.ang);
+  ctx.strokeStyle = '#8a8399'; ctx.lineWidth = 4; ctx.setLineDash([8, 5]);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, bagTop - topY); ctx.stroke();
+  ctx.setLineDash([]);
+  const h = bagBot - bagTop;
+  ctx.fillStyle = flash ? '#ffffff' : '#d8323c'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.roundRect(-36, bagTop - topY, 72, h, 26); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = flash ? '#ffffff' : '#2a2438';
+  for (const k of [0.18, 0.82]) { ctx.fillRect(-36, bagTop - topY + h * k - 7, 72, 14); ctx.strokeRect(-36, bagTop - topY + h * k - 7, 72, 14); }
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath(); ctx.ellipse(-16, bagTop - topY + h * 0.45, 7, 30, 0, 0, 7); ctx.fill();
+  comicText(ctx, 'SASANA', 0, bagTop - topY + h * 0.5, 18, '#ffd23f');
+  ctx.restore();
 }
 
 // ---------------- Arena ----------------
@@ -632,16 +777,16 @@ function bar(ctx, f, side, t, label) {
   ctx.strokeStyle = INK; ctx.lineWidth = 4; shape(W); ctx.stroke();
   // potret
   const px = side === 0 ? 38 : 922;
-  ctx.fillStyle = f.def.style.accent; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+  ctx.fillStyle = f.def.look.accent || '#33e1ff'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.arc(px, 42, 30, 0, 7); ctx.fill(); ctx.stroke();
   ctx.save();
   ctx.beginPath(); ctx.arc(px, 42, 28, 0, 7); ctx.clip();
   ctx.translate(px, 48); ctx.scale(side === 0 ? 0.95 : -0.95, 0.95);
-  drawHead(ctx, f.def, -6, 0, 0, f.hp <= 0 ? 'ko' : pct < 0.3 ? 'hurt' : 'normal', t, false);
+  drawHead(ctx, f.def.look, -6, 0, 0, f.hp <= 0 ? 'ko' : pct < 0.3 ? 'hurt' : 'normal', t, false);
   ctx.restore();
   // nama
   const nx = side === 0 ? x + 6 : x + W - 6;
-  comicText(ctx, label || f.def.name, nx, y + H + 18, 22, '#ffffff', side === 0 ? 'left' : 'right');
+  comicText(ctx, (label || f.def.name) + (f.def.level ? `  LV ${f.def.level}` : ''), nx, y + H + 18, 22, '#ffffff', side === 0 ? 'left' : 'right');
   // ronde menang
   for (let i = 0; i < 2; i++) {
     const cx = side === 0 ? x + W - 20 - i * 26 : x + 20 + i * 26;

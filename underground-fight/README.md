@@ -2,7 +2,7 @@
 
 Game fighting PvP kartun 2D bertema pertarungan underground. Dibangun dengan HTML5 Canvas dan JavaScript murni, **tanpa dependensi**.
 
-> Status: **Tahap 1 (core game + mode lawan bot)**. Belum ada fitur online, akun, atau pembayaran.
+> Status: **Tahap 1.5: core game, mode lawan bot, latihan, level 1-100, stats, kosmetik, dan misi harian.** Belum ada fitur online, akun, atau pembayaran. Progres disimpan di browser (localStorage).
 
 ## Cara menjalankan
 
@@ -20,13 +20,27 @@ Tes simulasi engine (bot vs bot, semua kombinasi petarung dan level):
 npm test
 ```
 
-## Petarung
+## Alur pemain
 
-| Petarung | Gaya | Jurus (butuh meter 50%) |
+1. **Buat jagoan**: nama, gaya bertarung (Tinju / Silat / Jalanan), warna kulit, dan postur. Semua mulai dengan tampilan polos (kaos putih, celana abu, sandal jepit) dan stats yang sama.
+2. **Latihan di sasana** untuk mendapat XP dan koin. Tiga sesi pertama setiap hari dapat XP x2.
+   - *Pukul Samsak*: 30 detik, XP dari total damage.
+   - *Tahan Serangan*: 30 detik diserang terus, XP dari jumlah serangan yang ditahan. Gagal kalau kena 6 kali.
+3. **Tarung** melawan NPC (Bang Jago, Mbak Kilat, Raja Kos). Level lawan mengikuti levelmu: Mudah (-3), Sedang (sama), Sulit (+5).
+4. **Naik level (maksimal 100)**: setiap level dapat 2 poin stats dan bonus koin. Beberapa level memberi kosmetik hadiah.
+5. **Bagi poin stats**: Tenaga, Darah, Kecepatan, Jurus. Maksimal 60 poin per stats, jadi pemain harus memilih fokus. Poin bisa diatur ulang dengan 300 koin.
+6. **Lemari**: beli dan pakai kosmetik (baju, celana, tangan, kaki, rambut, kepala, wajah, tato). Kosmetik hanya mengubah tampilan.
+7. **Misi harian**: 3 misi acak setiap hari, hadiah XP dan koin.
+
+| Gaya | Ciri | Jurus (butuh meter 50%) |
 |---|---|---|
-| **Bang Jago**, Petinju Gang Senggol | Seimbang, pukulan cepat | **Uppercut Gang**: naik ke atas, kebal di awal, anti-udara |
-| **Mbak Kilat**, Pesilat Kilat Pasar Malam | Cepat, tendangan panjang, darah tipis | **Tendangan Kilat**: tendangan terbang melesat jauh |
-| **Raja Kos**, Penguasa Kos Gang Buntu | Lambat, berat, darah tebal | **Tabrakan Kos**: seruduk bahu, kebal terpental (armor) |
+| Tinju | Pukulan cepat | **Uppercut Gang**: naik ke atas, kebal di awal, anti-udara |
+| Silat | Tendangan panjang | **Tendangan Kilat**: tendangan terbang melesat jauh |
+| Jalanan | Lambat tapi berat | **Tabrakan Kos**: seruduk bahu, kebal terpental (armor) |
+
+Angka keseimbangan (dari `npm test`): level 10 tercapai sekitar 13 kemenangan, level 100 sekitar 4.600 kemenangan tingkat sedang (ditambah latihan dan misi).
+
+Catatan keadilan: di turnamen berhadiah nanti, stats semua peserta disamakan supaya hasil ditentukan skill.
 
 ## Kontrol
 
@@ -59,22 +73,25 @@ npm test
 
 ```
 js/engine.js    Logika pertarungan murni (tanpa DOM), deterministik per frame
-js/fighters.js  Data petarung & frame data jurus
+js/fighters.js  Gaya bertarung (frame data jurus) & petarung NPC
+js/progress.js  XP, level, stats, hadiah, misi harian, simpan progres
+js/cosmetics.js Katalog kosmetik & penyusun tampilan
 js/ai.js        Bot lawan (3 level), hanya membaca state seperti pemain
 js/render.js    Gambar kartun: petarung, arena, efek, HUD
 js/input.js     Keyboard + kontrol sentuh
 js/audio.js     Efek suara sintetis (WebAudio)
-js/main.js      Scene: judul, pilih petarung, tarung, hasil
+js/main.js      Markas (menu), tarung, latihan, layar hadiah
 server.js       Server statis kecil (calon server multiplayer)
-test/sim.mjs    Simulasi bot vs bot
+test/sim.mjs    Tes engine, latihan, dan progres
 ```
 
 `engine.js` sengaja dipisah dari tampilan supaya di tahap berikutnya bisa dijalankan di **server** sebagai penentu hasil pertandingan. Klien hanya mengirim input, sehingga sulit dicurangi.
 
 ## Rencana tahap berikutnya
 
-1. ✅ **Core game**: 3 petarung, arena underground, mode lawan bot
-2. ⬜ **PvP online**: matchmaking 1v1 lewat WebSocket, simulasi di server, mode ranked gratis
+1. ✅ **Core game**: 3 gaya bertarung, arena underground, mode lawan bot
+1.5 ✅ **Progres**: latihan, level 1-100, stats, kosmetik, misi harian
+2. ⬜ **PvP online**: akun, progres disimpan di server, matchmaking 1v1 lewat WebSocket, mode ranked gratis
 3. ⬜ **Sistem turnamen**: pendaftaran, bracket otomatis, check-in, replay, anti-cheat
 4. ⬜ **Pembayaran HTM & pencairan hadiah**: payment gateway resmi, KYC, batas usia 18+
 5. ⬜ **Siaran final live & Hall of Fame**

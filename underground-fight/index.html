@@ -15,6 +15,136 @@
     <canvas id="game" aria-label="Arena Underground Fight Night"></canvas>
   </main>
 
+  <!-- Buat petarung (pertama kali) -->
+  <section id="create" class="screen" hidden>
+    <div class="panel create-panel">
+      <h1 class="logo">Underground <span>Fight Night</span></h1>
+      <p class="lead">Semua jagoan mulai dari nol: kaos polos, sandal jepit, stats standar. Latihan, bertarung, dan naik level sampai jadi legenda.</p>
+      <div class="create-grid">
+        <canvas id="createPreview" class="preview" width="220" height="260" aria-label="Pratinjau petarung"></canvas>
+        <form id="createForm" class="create-form">
+          <label for="nameInput">Nama jagoan</label>
+          <input id="nameInput" maxlength="14" placeholder="contoh: SI GEPENG" autocomplete="off" required>
+          <fieldset>
+            <legend>Gaya bertarung</legend>
+            <div id="styleChoices" class="choices"></div>
+            <p id="styleDesc" class="hint"></p>
+          </fieldset>
+          <fieldset>
+            <legend>Warna kulit</legend>
+            <div id="skinChoices" class="swatches"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Postur</legend>
+            <div id="buildChoices" class="choices"></div>
+          </fieldset>
+          <button type="submit" class="btn big">Mulai Karier</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Markas -->
+  <section id="hub" class="screen" hidden>
+    <header class="hub-top">
+      <div class="who">
+        <b id="hubName">JAGOAN</b>
+        <span class="lv">LV <span id="hubLevel">1</span></span>
+      </div>
+      <div class="xp" title="XP">
+        <div class="xp-bar"><i id="hubXpFill"></i></div>
+        <small id="hubXpText">0 / 100 XP</small>
+      </div>
+      <div class="coins" title="Koin"><span class="coin"></span><b id="hubCoins">0</b></div>
+    </header>
+    <div class="hub-body">
+      <aside class="hub-left">
+        <canvas id="hubPreview" class="preview" width="220" height="260" aria-label="Petarungmu"></canvas>
+        <p id="hubRecord" class="record"></p>
+        <p id="hubStyle" class="hint"></p>
+      </aside>
+      <div class="hub-main">
+        <nav class="tabs" role="tablist">
+          <button role="tab" data-tab="tarung" class="on">Tarung</button>
+          <button role="tab" data-tab="latihan">Latihan</button>
+          <button role="tab" data-tab="stats">Stats <em id="pointsBadge" hidden></em></button>
+          <button role="tab" data-tab="lemari">Lemari</button>
+          <button role="tab" data-tab="misi">Misi <em id="missionBadge" hidden></em></button>
+        </nav>
+
+        <div class="tab-panel" data-panel="tarung">
+          <h2>Pilih lawan</h2>
+          <div id="npcList" class="cards"></div>
+          <h2>Tingkat</h2>
+          <div id="tierList" class="choices"></div>
+          <p id="tierInfo" class="hint"></p>
+          <div class="row">
+            <button id="fightBtn" class="btn big">Tarung!</button>
+            <button id="versusBtn" class="btn ghost">Lawan Teman (1 keyboard)</button>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-panel="latihan" hidden>
+          <h2>Sasana</h2>
+          <p class="hint">Latihan memberi XP dan koin. <b id="bonusLeft">3</b> sesi pertama setiap hari dapat <b>XP x2</b>.</p>
+          <div class="cards two">
+            <button class="card train" data-train="samsak">
+              <b>Pukul Samsak</b>
+              <span>30 detik. Pukul dan sambung combo sebanyak mungkin. XP dari total damage.</span>
+            </button>
+            <button class="card train" data-train="tahan">
+              <b>Tahan Serangan</b>
+              <span>30 detik diserang terus. Tahan (block) sebanyak mungkin. Gagal kalau kena 6 kali.</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-panel="stats" hidden>
+          <h2>Stats <small>Poin tersisa: <b id="pointsLeft">0</b></small></h2>
+          <p class="hint">Setiap naik level dapat 2 poin. Maksimal 60 poin per stats, jadi pilih fokusmu.</p>
+          <div id="statList" class="stat-list"></div>
+          <div class="row">
+            <button id="resetStatsBtn" class="btn ghost">Atur ulang poin (300 koin)</button>
+          </div>
+          <p class="hint small">Di turnamen berhadiah nanti, stats semua peserta disamakan supaya adil. Yang menentukan tetap skill.</p>
+        </div>
+
+        <div class="tab-panel" data-panel="lemari" hidden>
+          <div id="slotList" class="chips"></div>
+          <div id="itemList" class="items"></div>
+        </div>
+
+        <div class="tab-panel" data-panel="misi" hidden>
+          <h2>Misi harian</h2>
+          <p class="hint">Misi baru setiap hari.</p>
+          <div id="missionList" class="missions"></div>
+          <div class="danger">
+            <button id="wipeBtn" class="btn ghost small">Hapus progres</button>
+            <span id="wipeConfirm" hidden>Yakin? Semua level, koin, dan kosmetik hilang.
+              <button id="wipeYes" class="btn small">Ya, hapus</button>
+              <button id="wipeNo" class="btn ghost small">Batal</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p id="toast" class="toast" role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- Hasil -->
+  <section id="reward" class="screen" hidden>
+    <div class="panel reward-panel">
+      <h1 id="rewardTitle" class="logo">Menang!</h1>
+      <p id="rewardSub" class="lead"></p>
+      <ul id="rewardList" class="reward-list"></ul>
+      <div id="rewardLevel" class="level-up" hidden></div>
+      <div class="row center">
+        <button id="againBtn" class="btn big">Lagi</button>
+        <button id="homeBtn" class="btn ghost">Ke Markas</button>
+      </div>
+    </div>
+  </section>
+
   <div id="topbar">
     <button id="pauseBtn" aria-label="Jeda">⏸</button>
     <button id="muteBtn" aria-label="Suara">🔊</button>

@@ -5,6 +5,8 @@ import { blankInput, STAGE } from './engine.js';
 export const LEVELS = {
   mudah: { reaction: 24, think: 20, block: 0.15, punish: 0.2, aggro: 0.45, special: 0.2, antiAir: 0.1, dodge: 0.05 },
   sedang: { reaction: 14, think: 11, block: 0.45, punish: 0.55, aggro: 0.6, special: 0.5, antiAir: 0.4, dodge: 0.15 },
+  // partner latihan bertahan: hanya menyerang
+  sparring: { reaction: 99, think: 16, block: 0, punish: 0, aggro: 1, special: 0.35, antiAir: 0, dodge: 0 },
   sulit: { reaction: 7, think: 5, block: 0.75, punish: 0.85, aggro: 0.7, special: 0.8, antiAir: 0.75, dodge: 0.25 },
 };
 
@@ -64,7 +66,7 @@ export function botInput(bot, me, op) {
 
   // 3) Anti-udara
   if (actionable && op.y < STAGE.floor - 40 && dist < 150 && rng() < P.antiAir * 0.2) {
-    if (canSpecial && me.def.id === 'jago') press('special');
+    if (canSpecial && me.def.moves.special.kind === 'uppercut') press('special');
     else inp.block = true;
     finish(bot); return inp;
   }
