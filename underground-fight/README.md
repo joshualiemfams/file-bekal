@@ -100,7 +100,7 @@ test/sim.mjs    Tes engine, latihan, dan progres
 1.5 ✅ **Progres**: latihan, level 1-100, stats, kosmetik, misi harian
 2. 🔶 **PvP online**: matchmaking & pertandingan Ranked di server sudah jalan (uji lokal). Belum: login Google, deploy. Lihat `SETUP-ONLINE.md`.
 3. 🔶 **Fight Night**: turnamen gugur tiap 2 hari, HTM Rp15rb, hadiah Rp200rb/100rb/50rb. Pendaftaran, check-in, bracket, WO, perebutan juara 3 sudah jalan (uji lokal). Belum: pembayaran & pencairan hadiah.
-4. ⬜ **Pembayaran HTM & pencairan hadiah**: payment gateway resmi, kirim hadiah ke e-wallet/rekening (tanpa KTP), pernyataan usia 18+
+4. 🔶 **Pembayaran HTM & pencairan hadiah**: QRIS Midtrans + webhook terpasang (uji dengan Midtrans tiruan); hadiah ke e-wallet/rekening tanpa KTP, dikirim manual lewat endpoint admin. Belum: akun Midtrans Anda.
 5. ⬜ **Siaran final live & Hall of Fame**
 
 Catatan untuk tahap 4: turnamen berbayar harus memakai **hadiah tetap yang diumumkan di awal**, tanpa duel uang 1v1 dan tanpa taruhan penonton. Konsultasikan dengan konsultan hukum sebelum diluncurkan.

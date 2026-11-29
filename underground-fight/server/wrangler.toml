@@ -30,4 +30,9 @@ SUPABASE_URL = ""
 SUPABASE_ANON_KEY = ""
 # "1" = mode uji coba turnamen: tamu boleh daftar, HTM dianggap lunas, bisa dimulai manual. JANGAN aktif di produksi.
 TOURNAMENT_DEV = ""
-# Rahasia (bukan di file ini): npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+# "1" = Midtrans produksi (uang sungguhan). Kosong = sandbox (uji coba).
+MIDTRANS_PRODUCTION = ""
+# Rahasia (bukan di file ini):
+#   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+#   npx wrangler secret put MIDTRANS_SERVER_KEY
+#   npx wrangler secret put ADMIN_TOKEN        (kata sandi panjang acak untuk endpoint /admin)

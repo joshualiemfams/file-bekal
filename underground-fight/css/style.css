@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --bg: #12062b;
   --ink: #1a1026;
@@ -303,3 +304,9 @@ body.portrait .actions .kick { grid-area: 2 / 2; }
 .payout h3 { margin: 0; font: 400 20px var(--display); letter-spacing: 1px; color: var(--yellow); }
 .payout label { font-weight: 700; font-size: 13px; }
 .payout input, .payout select { font: 600 16px system-ui, sans-serif; padding: 8px 10px; border-radius: 8px; border: 2px solid var(--ink); background: #fff; color: var(--ink); width: 100%; }
+
+.pay { display: grid; justify-items: center; gap: 6px; background: #fff; color: var(--ink); border: 4px solid var(--ink); border-radius: 16px; padding: 12px; max-width: 320px; margin: 10px auto 0; text-align: center; }
+.pay h3 { margin: 0; font: 400 22px var(--display); letter-spacing: 1px; }
+.pay img { width: min(220px, 70vw); height: auto; aspect-ratio: 1; image-rendering: pixelated; background: #eee; }
+.pay .lead { color: var(--ink); margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pay .hint { color: #4b3f66; }

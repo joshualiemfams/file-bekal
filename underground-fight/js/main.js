@@ -648,7 +648,11 @@ async function tnFetch(path = '', body) {
 async function tnRefresh() {
   if (!SERVER_URL || tn.loading) return;
   tn.loading = true;
-  try { tn.info = await tnFetch(); tn.error = ''; tnConnectLive(); }
+  try {
+    tn.info = await tnFetch(); tn.error = '';
+    if (!tn.info.you && tnEntry(tn.info.id)) { try { localStorage.removeItem(tnKey(tn.info.id)); } catch { /* abaikan */ } }
+    tnConnectLive();
+  }
   catch (e) { tn.error = 'Tidak bisa memuat info turnamen. Coba lagi nanti.'; }
   tn.loading = false;
   if (game.scene === 'hub' && game.tab === 'turnamen') renderTurnamen();
@@ -738,6 +742,14 @@ function renderTurnamen() {
     $('tnPayout').hidden = !(myPrize && myPrize.status === 'menunggu data pencairan');
   }
   $('tnStatus').textContent = note;
+  // pembayaran QRIS
+  const pay = you && !you.paid ? you.payment : null;
+  $('tnPay').hidden = !pay;
+  if (pay) {
+    $('tnPayAmt').textContent = rupiah(pay.amount);
+    if (pay.qrUrl && $('tnQr').getAttribute('src') !== pay.qrUrl) $('tnQr').src = pay.qrUrl;
+    tnPayTick();
+  }
 
   // juara & hadiah
   $('tnStandings').replaceChildren(...(i?.payouts ? [el('ul', { class: 'champs' }, ...i.payouts.map((p) =>
@@ -753,14 +765,23 @@ function renderTurnamen() {
   $('tnLog').replaceChildren(...(i?.log || []).slice().reverse().map((l) => el('li', {}, el('span', {}, l.text))));
 }
 
+function tnPayTick() {
+  const pay = tn.info?.you?.payment;
+  if (!pay || tn.info.you.paid) return;
+  const left = Math.max(0, pay.expiresAt - Date.now());
+  $('tnPayTimer').textContent = left > 0
+    ? `Bayar dalam ${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}`
+    : 'Waktu bayar habis. Daftar ulang untuk mendapat kode baru.';
+}
+setInterval(() => { if (game.scene === 'hub' && game.tab === 'turnamen') tnPayTick(); }, 1000);
+
 $('tnRegister').addEventListener('click', async () => {
   sfx.confirm();
   try {
     if (!$('tnAge').checked) { toast('Centang dulu pernyataan usia 18+ dan setuju aturan.'); return; }
     const r = await tnFetch('/register', { profile: onlineProfile(), rank: profile.rank, adult: true });
     try { localStorage.setItem(tnKey(tn.info.id), r.entryId); } catch { /* abaikan */ }
-    if (r.payment) toast(r.payment);
-    else toast('Terdaftar! Check-in 15 menit sebelum mulai.');
+    toast(r.payment ? 'Scan QRIS di bawah untuk membayar HTM.' : 'Terdaftar! Check-in 15 menit sebelum mulai.');
     await tnRefresh();
   } catch (e) { toast(e.message); }
 });

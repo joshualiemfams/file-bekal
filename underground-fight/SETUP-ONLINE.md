@@ -74,14 +74,42 @@ Tes otomatis dua pemain bot: `cd server && npm test` (server lokal harus sedang 
 - Alur: daftar (24 jam sebelum mulai) → bayar → check-in (15 menit terakhir) → bracket otomatis berdasarkan poin rank →
   peserta dipanggil ke arena → tidak hadir 2 menit = WO → final + perebutan juara 3 → pemenang mengisi e-wallet/rekening → hadiah dikirim.
 - Kurang dari 28 peserta yang check-in: turnamen batal, semua HTM tercatat untuk dikembalikan.
-- Uji coba lokal: `server/.dev.vars` berisi `TOURNAMENT_DEV=1` (tamu boleh daftar, HTM dianggap lunas, minimal 2 peserta, WO 5 detik).
+- Uji coba lokal: `server/.dev.vars` berisi `TOURNAMENT_DEV=1` dan `TOURNAMENT_DEV_FREE=1` (tamu boleh daftar, HTM dianggap lunas, minimal 2 peserta, WO 5 detik).
   Mulai manual: `curl -X POST localhost:8787/tournament/dev/start -d '{}'`. Tes otomatis 8 pemain: `node test/tournament.test.mjs`.
   **Jangan aktifkan `TOURNAMENT_DEV` di server produksi.**
 
+### Pembayaran HTM: Midtrans (QRIS) — sudah terpasang di kode
+
+Alur: pemain daftar → server membuat transaksi QRIS Rp15.000 (berlaku 15 menit) → pemain scan dari aplikasi apa pun →
+Midtrans mengirim notifikasi ke `https://<server>/payments/midtrans` → server mengecek tanda tangan (SHA-512 + Server Key) dan nominal →
+pemain berstatus lunas dan bisa check-in. Tidak dibayar sampai batas waktu: slot dilepas.
+
+Langkah Anda:
+1. Daftar di https://midtrans.com. Saat ditanya jenis usaha, jelaskan apa adanya: *turnamen game/esports berbayar dengan hadiah tetap, berbasis skill, tanpa taruhan*.
+   **Tanyakan tertulis ke Midtrans bahwa model ini diterima** sebelum go-live, dan minta aktivasi **QRIS**.
+2. Ambil **Server Key sandbox** (Dashboard → Settings → Access Keys), simpan sebagai rahasia server:
+   `npx wrangler secret put MIDTRANS_SERVER_KEY` (jangan dikirim lewat chat atau ditulis di file).
+3. Isi **Payment Notification URL** di Dashboard Midtrans: `https://<alamat-server>/payments/midtrans`.
+4. Uji di sandbox (simulator pembayaran Midtrans). Kalau sudah lancar: ganti ke Server Key produksi dan set `MIDTRANS_PRODUCTION = "1"` di `wrangler.toml`.
+5. Buat token admin: `npx wrangler secret put ADMIN_TOKEN` (kata sandi panjang acak).
+
+Admin (hadiah & refund dikirim manual dari m-banking/e-wallet, lalu ditandai):
+```bash
+# lihat peserta, data pencairan pemenang, dan daftar refund
+curl -H "Authorization: Bearer $ADMIN_TOKEN" https://<server>/admin/tournament?id=2026-12-01
+# tandai hadiah juara 1 sudah dikirim
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"kind":"payout","place":1}' https://<server>/admin/mark?id=2026-12-01
+# tandai refund sudah dikembalikan
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -d '{"kind":"refund","entryId":"..."}' https://<server>/admin/mark?id=2026-12-01
+```
+
+Uji lokal pembayaran (Midtrans tiruan): jalankan `node test/mock-midtrans.mjs`, isi `.dev.vars` dengan
+`TOURNAMENT_DEV=1`, `MIDTRANS_SERVER_KEY=uji-kunci-server`, `MIDTRANS_API_BASE=http://localhost:8790`, `ADMIN_TOKEN=uji-token-admin-panjang`
+(tanpa `TOURNAMENT_DEV_FREE`), lalu `npm run dev` dan `node test/payments.test.mjs`.
+
 ### Sebelum Fight Night berhadiah uang dijalankan
 
-1. **Payment gateway** (Midtrans/Xendit/Tripay dll.): daftar sebagai usaha **turnamen esports/event**, jelaskan modelnya apa adanya.
-   Yang perlu dibuat: tombol bayar (QRIS/VA/e-wallet) saat daftar, dan webhook dari payment gateway yang menandai HTM lunas.
+1. **Persetujuan Midtrans** untuk model turnamen berbayar (lihat di atas).
 2. **Akun wajib login** (Google) untuk ikut turnamen berhadiah. Server sudah menolak tamu di mode produksi.
 3. **Tanpa KTP**: usia 18+ lewat pernyataan saat daftar. Pemenang mengisi e-wallet/rekening; gunakan fitur pengecekan nama pemilik rekening
    dari payment gateway (disbursement) sebelum transfer. Pajak hadiah ditanggung penyelenggara: tanyakan cara pelaporannya ke konsultan pajak.
@@ -93,6 +121,6 @@ Tes otomatis dua pemain bot: `cd server && npm test` (server lokal harus sedang 
 
 - Tombol **Masuk dengan Google** di game dan sinkron profil ke Supabase. Sampai itu ada, semua pemain online berstatus **tamu**: poin rank disimpan di HP masing-masing.
 - Papan peringkat rank global dan papan skor minigame di Supabase (tabelnya sudah ada di skema).
-- Pembayaran HTM (payment gateway + webhook), pengembalian HTM otomatis, dan panel admin untuk mencairkan hadiah (data tujuan transfer sudah dikumpulkan server).
+- Pengembalian HTM otomatis lewat API dan tampilan admin (sekarang lewat `curl`, hadiah & refund dikirim manual).
 - Menyalin hasil turnamen dari server ke tabel Supabase `tournaments`/`payouts`.
 - Prediksi gerakan sisi HP untuk koneksi dengan ping tinggi (sekarang HP menampilkan keadaan dari server apa adanya).

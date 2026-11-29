@@ -3,6 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { TOURNEY, schedule, buildBracket, reportResult, allMatches, findMatch, isFinished, payouts, standings, roundName } from '../../js/tournament.js';
 import { identify } from './identity.js';
+import { midtransEnabled, createQrisCharge, makeOrderId, paymentOutcome } from './payments.js';
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -37,6 +38,7 @@ export class TournamentRoom extends DurableObject {
     const url = new URL(request.url);
     const id = url.searchParams.get('id');
     this.init(id);
+    if (this.state.status === 'open') this.dropExpired();
 
     if (request.headers.get('Upgrade') === 'websocket') {
       const pair = new WebSocketPair();
@@ -55,6 +57,9 @@ export class TournamentRoom extends DurableObject {
       if (path === '/register') return json(await this.register(body));
       if (path === '/checkin') return json(await this.checkin(body));
       if (path === '/payout-info') return json(await this.payoutInfo(body));
+      if (path === '/paid') return json(await this.onPayment(body));
+      if (path === '/admin/state') return json(this.adminState());
+      if (path === '/admin/mark') return json(await this.adminMark(body));
       if (path === '/result') return json(await this.onResult(body));
       if (path === '/dev/start' && this.dev) return json(await this.start());
       if (path === '/alarm-check') return json({ ok: true });
@@ -71,19 +76,86 @@ export class TournamentRoom extends DurableObject {
     if (adult !== true) throw new Error('Peserta wajib menyatakan berusia 18 tahun ke atas.');
     const who = await identify(this.env, token, profile, rank);
     if (!who.verified && !this.dev) throw new Error('Turnamen berhadiah wajib masuk dengan akun (login Google).');
+    this.dropExpired();
     const entries = Object.values(this.state.entries);
     if (who.uid && entries.some((e) => e.uid === who.uid)) throw new Error('Akun ini sudah terdaftar.');
-    if (entries.filter((e) => e.paid).length >= TOURNEY.slots) throw new Error('Slot penuh.');
+    // slot dihitung dari yang sudah lunas + yang sedang dalam batas waktu bayar
+    if (entries.length >= TOURNEY.slots) throw new Error('Slot penuh.');
+    const free = this.dev && this.env.TOURNAMENT_DEV_FREE === '1';
+    if (!free && !midtransEnabled(this.env)) throw new Error('Pembayaran HTM belum aktif. Coba lagi nanti.');
     const entryId = crypto.randomUUID();
-    this.state.entries[entryId] = {
+    const entry = {
       uid: who.uid, verified: who.verified, name: who.profile.name, rank: who.rank, profile: who.profile,
-      paid: this.dev, // produksi: ditandai lunas oleh webhook payment gateway
-      checkedIn: false, registeredAt: Date.now(),
+      paid: free, checkedIn: false, registeredAt: Date.now(), payment: null,
     };
+    if (!free) {
+      const orderId = makeOrderId(this.state.id, entryId);
+      entry.payment = await createQrisCharge(this.env, { orderId, amount: TOURNEY.fee, name: entry.name, tournamentId: this.state.id });
+      this.state.orders = { ...(this.state.orders || {}), [orderId]: entryId };
+    }
+    this.state.entries[entryId] = entry;
     await this.save();
     await this.scheduleStart();
     this.broadcast();
-    return { entryId, paid: this.dev, payment: this.dev ? null : 'Pembayaran HTM belum tersambung ke payment gateway.' };
+    return { entryId, paid: free, payment: entry.payment && { qrUrl: entry.payment.qrUrl, qrString: entry.payment.qrString, expiresAt: entry.payment.expiresAt, amount: entry.payment.amount } };
+  }
+
+  // Pendaftaran yang tidak dibayar sampai batas waktu: slot dilepas
+  dropExpired() {
+    const now = Date.now();
+    for (const [id, e] of Object.entries(this.state.entries)) {
+      if (!e.paid && e.payment && e.payment.expiresAt + 60000 < now) delete this.state.entries[id];
+    }
+  }
+
+  // Dari webhook Midtrans (sudah diverifikasi tanda tangannya oleh Worker)
+  async onPayment(n) {
+    const entryId = this.state.orders?.[n.order_id];
+    const e = entryId && this.state.entries[entryId];
+    const outcome = paymentOutcome(n);
+    if (!e) {
+      // pembayaran masuk untuk pendaftaran yang sudah dilepas/turnamen lewat: catat untuk dikembalikan
+      if (outcome === 'paid') { this.state.strayPayments = [...(this.state.strayPayments || []), { orderId: n.order_id, at: Date.now() }]; await this.save(); }
+      return { ok: true };
+    }
+    if (Number(n.gross_amount) !== TOURNEY.fee) return { ok: false, reason: 'nominal tidak cocok' };
+    if (outcome === 'paid' && !e.paid) {
+      e.paid = true; e.paidAt = Date.now(); e.payment.transactionId = n.transaction_id || null;
+      this.log(`${e.name} terdaftar (HTM lunas).`);
+    } else if (outcome === 'failed' && !e.paid) {
+      delete this.state.entries[entryId];
+    }
+    await this.save();
+    this.broadcast();
+    return { ok: true };
+  }
+
+  // ---------- admin (dipanggil Worker setelah token admin dicek) ----------
+  adminState() {
+    const st = this.state;
+    return {
+      id: st.id, status: st.status,
+      entries: Object.entries(st.entries).map(([id, e]) => ({ entryId: id, name: e.name, uid: e.uid, paid: e.paid, checkedIn: e.checkedIn, orderId: e.payment?.orderId || null, transactionId: e.payment?.transactionId || null })),
+      payouts: st.payouts || null,        // termasuk tujuan transfer pemenang
+      refunds: st.refunds || null,
+      strayPayments: st.strayPayments || null,
+    };
+  }
+
+  async adminMark({ kind, place, entryId }) {
+    if (kind === 'payout') {
+      const p = this.state.payouts?.find((x) => x.place === Number(place));
+      if (!p) throw new Error('Juara tidak ditemukan.');
+      p.status = 'dibayar'; p.paidAt = Date.now();
+      this.log(`Hadiah juara ${p.place} sudah dikirim.`);
+    } else if (kind === 'refund') {
+      const r = this.state.refunds?.find((x) => x.entryId === entryId);
+      if (!r) throw new Error('Data pengembalian tidak ditemukan.');
+      r.status = 'dikembalikan'; r.at = Date.now();
+    } else throw new Error('Jenis tidak dikenal.');
+    await this.save();
+    this.broadcast();
+    return { ok: true };
   }
 
   async checkin({ entryId }) {
@@ -139,7 +211,7 @@ export class TournamentRoom extends DurableObject {
     if (players.length < cfg.minPlayers) {
       this.state.status = 'cancelled';
       // semua yang sudah bayar dikembalikan penuh (termasuk yang tidak check-in)
-      this.state.refunds = Object.entries(this.state.entries).filter(([, e]) => e.paid).map(([id, e]) => ({ entryId: id, uid: e.uid, amount: TOURNEY.fee }));
+      this.state.refunds = Object.entries(this.state.entries).filter(([, e]) => e.paid).map(([id, e]) => ({ entryId: id, name: e.name, uid: e.uid, amount: TOURNEY.fee, orderId: e.payment?.orderId || null, transactionId: e.payment?.transactionId || null, status: 'perlu dikembalikan' }));
       this.log(`Dibatalkan: hanya ${players.length} peserta check-in (minimal ${cfg.minPlayers}). HTM dikembalikan.`);
       await this.save();
       this.broadcast();
@@ -209,7 +281,7 @@ export class TournamentRoom extends DurableObject {
       id: st.id, status: st.status, phase: this.phase(), dev: this.dev,
       start: s.id === st.id ? s.start : null, checkinOpen: s.id === st.id ? s.checkinOpen : null, regOpen: s.id === st.id ? s.regOpen : null,
       fee: TOURNEY.fee, prizes: TOURNEY.prizes, slots: TOURNEY.slots, minPlayers: this.cfg().minPlayers,
-      registered: entries.filter((e) => e.paid).length, checkedIn: entries.filter((e) => e.checkedIn).length,
+      registered: entries.filter((e) => e.paid).length, pending: entries.filter((e) => !e.paid).length, checkedIn: entries.filter((e) => e.checkedIn).length,
       players: entries.filter((e) => e.paid).map((e) => ({ name: e.name, rank: e.rank, checkedIn: e.checkedIn })),
       bracket: b && {
         rounds: b.rounds.map((r) => ({ name: roundName(r.length), matches: r.map((m) => ({ id: m.id, a: name(m.a), b: name(m.b), winner: name(m.winner), status: m.status, how: m.how })) })),
@@ -219,7 +291,10 @@ export class TournamentRoom extends DurableObject {
       payouts: st.payouts && st.payouts.map(({ place, name: n, amount, status }) => ({ place, name: n, amount, status })),
       refunded: st.refunds ? st.refunds.length : 0,
       log: st.log.slice(-8),
-      you: me ? { entryId, name: me.name, paid: me.paid, checkedIn: me.checkedIn, alive: b ? this.alive(entryId) : null } : null,
+      you: me ? {
+        entryId, name: me.name, paid: me.paid, checkedIn: me.checkedIn, alive: b ? this.alive(entryId) : null,
+        payment: !me.paid && me.payment ? { qrUrl: me.payment.qrUrl, qrString: me.payment.qrString, expiresAt: me.payment.expiresAt, amount: me.payment.amount } : null,
+      } : null,
     };
   }
 
