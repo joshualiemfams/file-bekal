@@ -63,7 +63,7 @@ for (let i = 0; i < 400; i++) {
   await new Promise((r) => setTimeout(r, 1500));
 }
 assert.equal(info.status, 'done', 'turnamen selesai');
-assert.deepEqual(info.payouts.map((p) => p.amount), [200000, 100000, 50000]);
+assert.deepEqual(info.payouts.map((p) => p.amount), [100000, 80000, 50000]);
 assert.ok(info.payouts.every((p) => p.status === 'menunggu data pencairan'));
 // juara 1 mengisi e-wallet (tanpa KTP); pemain lain tidak bisa mengisi untuk juara
 const champ = players.find((p) => p.name === info.payouts[0].name);

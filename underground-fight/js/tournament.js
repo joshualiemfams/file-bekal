@@ -6,9 +6,9 @@ const WIB = 7 * HOUR;
 
 export const TOURNEY = {
   fee: 15000,                       // HTM (Rp)
-  prizes: [200000, 100000, 50000],  // juara 1, 2, 3 (Rp), tetap, diumumkan sebelum pendaftaran
+  prizes: [100000, 80000, 50000],   // juara 1, 2, 3 (Rp), tetap, diumumkan sebelum pendaftaran
   slots: 32,
-  minPlayers: 28,                   // kurang dari ini: dibatalkan, HTM dikembalikan penuh
+  minPlayers: 18,                   // kurang dari ini: dibatalkan, HTM dikembalikan penuh (titik impas 16)
   everyHours: 48,
   startHourWIB: 20,                 // mulai 20.00 WIB
   anchor: Date.UTC(2026, 11, 1, 20, 0) - WIB, // Selasa 1 Des 2026 20.00 WIB (turnamen pertama)

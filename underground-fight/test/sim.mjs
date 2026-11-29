@@ -184,7 +184,7 @@ assert.equal(T.schedule(Date.UTC(2026, 11, 1, 2, 0)).phase, 'registration');
 assert.equal(T.schedule(Date.UTC(2026, 11, 2, 2, 0)).id, '2026-12-03', 'turnamen berikutnya 2 hari kemudian');
 assert.equal(T.schedule(Date.UTC(2026, 11, 1, 14, 0)).phase, 'started');
 assert.deepEqual(T.seedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
-const eco = T.economics(32); assert.equal(eco.margin, 130000); assert.equal(eco.breakEven, 24);
+const eco = T.economics(32); assert.equal(eco.margin, 250000); assert.equal(eco.breakEven, 16);
 for (let n = 2; n <= 32; n++) {
   const players = Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, rank: 1000 + Math.floor(rng() * 600) }));
   const br = T.buildBracket(players);
@@ -206,7 +206,7 @@ for (let n = 2; n <= 32; n++) {
   }
 }
 const pay = T.payouts((() => { const b = T.buildBracket([{ id: 'a', rank: 1 }, { id: 'b', rank: 2 }, { id: 'c', rank: 3 }, { id: 'd', rank: 4 }]); for (const m of T.allMatches(b).filter((x) => x.status === 'ready')) T.reportResult(b, m.id, m.a); for (const m of T.allMatches(b).filter((x) => x.status === 'ready')) T.reportResult(b, m.id, m.a); return b; })());
-assert.deepEqual(pay.map((x) => x.amount), [200000, 100000, 50000]);
+assert.deepEqual(pay.map((x) => x.amount), [100000, 80000, 50000]);
 console.log('Turnamen: bracket 2-32 peserta, bye, perebutan juara 3, hadiah: OK');
 
 // 13) Blackjack arcade (chip virtual)

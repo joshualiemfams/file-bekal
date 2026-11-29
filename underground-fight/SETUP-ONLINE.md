@@ -69,11 +69,11 @@ Tes otomatis dua pemain bot: `cd server && npm test` (server lokal harus sedang 
 ## Fight Night (turnamen berhadiah)
 
 - Jadwal: setiap 2 hari pukul 20.00 WIB (mulai Selasa 1 Desember 2026), atur di `js/tournament.js` (`TOURNEY`).
-- HTM Rp15.000, 32 slot, hadiah tetap Rp200.000 / Rp100.000 / Rp50.000, minimal 28 peserta.
-  Titik impas 24 peserta (belum termasuk biaya payment gateway); 32 peserta = sisa Rp130.000 per turnamen.
+- HTM Rp15.000, 32 slot, hadiah tetap Rp100.000 / Rp80.000 / Rp50.000, minimal 18 peserta.
+  Titik impas 16 peserta (belum termasuk biaya QRIS); 18 peserta = sisa Rp40.000, 32 peserta = sisa Rp250.000 per turnamen.
 - Alur: daftar (24 jam sebelum mulai) → bayar → check-in (15 menit terakhir) → bracket otomatis berdasarkan poin rank →
   peserta dipanggil ke arena → tidak hadir 2 menit = WO → final + perebutan juara 3 → pemenang mengisi e-wallet/rekening → hadiah dikirim.
-- Kurang dari 28 peserta yang check-in: turnamen batal, semua HTM tercatat untuk dikembalikan.
+- Kurang dari 18 peserta yang check-in: turnamen batal, semua HTM tercatat untuk dikembalikan.
 - Uji coba lokal: `server/.dev.vars` berisi `TOURNAMENT_DEV=1` dan `TOURNAMENT_DEV_FREE=1` (tamu boleh daftar, HTM dianggap lunas, minimal 2 peserta, WO 5 detik).
   Mulai manual: `curl -X POST localhost:8787/tournament/dev/start -d '{}'`. Tes otomatis 8 pemain: `node test/tournament.test.mjs`.
   **Jangan aktifkan `TOURNAMENT_DEV` di server produksi.**
