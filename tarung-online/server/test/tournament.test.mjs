@@ -99,7 +99,8 @@ assert.deepEqual(info.payouts.map((p) => p.amount), CLS.prizes);
 for (const p of info.payouts) assert.equal(p.status, p.bot ? BOT_PRIZE_STATUS : 'menunggu data pencairan', `status hadiah juara ${p.place}`);
 // bot pengganti
 const allM = [...info.bracket.rounds.flatMap((r) => r.matches), info.bracket.bronze];
-for (const n of ['BOT 2 (bot)', 'BOT 5 (bot)']) {
+assert.ok(!JSON.stringify(info.bracket).includes('(bot)'), 'bagan memakai nama pendaftar');
+for (const n of ['BOT 2', 'BOT 5']) {
   const ms = allM.filter((m) => m.a === n || m.b === n);
   assert.ok(ms.length >= 1, `${n} ada di bagan`);
   assert.ok(ms.every((m) => m.how !== 'wo'), `${n}: dimainkan bot, bukan WO`);
@@ -113,7 +114,7 @@ const champ = players.find((p) => p.name === human.name);
 const loser = players.find((p) => !info.payouts.some((x) => x.name === p.name) && p.name !== 'BOT 2' && p.name !== 'BOT 5');
 const botChamp = info.payouts.find((p) => p.bot);
 if (botChamp) {
-  const owner = players.find((p) => `${p.name} (bot)` === botChamp.name);
+  const owner = players.find((p) => p.name === botChamp.name);
   assert.ok((await api('/payout-info', { entryId: owner.entryId, method: 'DANA', number: '081234567890', owner: 'Tidak Hadir' })).error, 'hadiah posisi bot tidak bisa dicairkan');
   console.log(`  Bot pengganti meraih juara ${botChamp.place}: hadiah tidak dibayarkan: OK`);
 }

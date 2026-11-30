@@ -258,7 +258,7 @@ export class TournamentRoom extends DurableObject {
     if (!b) throw new Error('Turnamen belum berjalan.');
     const m = findMatch(b, match);
     if (!m || m.status === 'done') return { ok: true };
-    const name = (id) => this.botName(id) || '-';
+    const name = (id) => this.state.entries[id]?.name || '-';
     // tidak masuk arena saat dipanggil: posisinya dimainkan bot sampai akhir turnamen
     for (const eid of absent || []) {
       const e = this.state.entries[eid];
@@ -287,18 +287,12 @@ export class TournamentRoom extends DurableObject {
     if (this.state.log.length > 100) this.state.log.shift();
   }
 
-  // nama di bagan: peserta yang digantikan bot ditandai
-  botName(id) {
-    const e = this.state.entries[id];
-    if (!e) return null;
-    return e.bot ? `${e.name} (bot)` : e.name;
-  }
-
   // ---------- data untuk HP ----------
   info(entryId) {
     const st = this.state, s = schedule(Date.now(), this.C());
     const entries = Object.values(st.entries);
-    const name = (id) => this.botName(id);
+    // bagan selalu memakai nama pendaftar, juga bila posisinya dimainkan bot pengganti
+    const name = (id) => st.entries[id]?.name || null;
     const watch = (m) => (m.status === 'live' && m.live ? m.live.matchId : undefined);
     const b = st.bracket;
     const me = entryId && st.entries[entryId];

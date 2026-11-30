@@ -800,7 +800,7 @@ function tnRulesFor(c) {
     'Pendaftaran dibuka 24 jam sebelum mulai. Check-in wajib di 15 menit terakhir; yang tidak check-in tetap ada di bagan tetapi dimainkan bot pengganti, dan HTM tidak dikembalikan.',
     'Sistem gugur, ada perebutan juara 3. Tiap pertandingan best of 5 (menang 3 ronde), 90 detik per ronde, darah +30%: lebih panjang dari pertandingan biasa supaya skill yang menentukan. Stats semua peserta disamakan. Unggulan berdasarkan poin rank; bila peserta tidak genap, unggulan teratas langsung ke babak berikutnya (bye).',
     'Tidak masuk arena dalam 2 menit saat dipanggil = posisimu dimainkan bot pengganti (level sulit) sampai turnamen selesai. Koneksi putus lebih dari 10 detik = kalah.',
-    'Bot pengganti bertanding sungguhan dan bisa lolos ke babak berikutnya. Hadiah untuk posisi juara yang diraih bot tidak dibayarkan kepada siapa pun dan menjadi milik penyelenggara. Nama bot ditandai "(bot)" di bagan.',
+    'Bot pengganti bertanding sungguhan dan bisa lolos ke babak berikutnya. Hadiah untuk posisi juara yang diraih bot tidak dibayarkan kepada siapa pun dan menjadi milik penyelenggara. Di bagan tetap tertulis nama pendaftar.',
     'Semua pertandingan yang sedang berlangsung bisa ditonton siapa saja dari bagan (tombol Tonton).',
     'Peserta menyatakan berusia 18 tahun ke atas saat mendaftar. Tidak perlu upload KTP.',
     'Hadiah dikirim ke e-wallet atau rekening pemenang dalam 1x24 jam setelah data pencairan diisi. Nama pemilik akun dicocokkan otomatis. Pajak hadiah ditanggung penyelenggara: pemenang menerima hadiah utuh.',
