@@ -855,7 +855,7 @@ function renderTurnamen() {
       : status === 'open' ? 'Sudah check-in. Tunggu turnamen dimulai, kamu akan dipanggil otomatis ke arena.'
       : you.alive ? 'Kamu masih bertanding. Tetap di halaman ini, kamu akan dipanggil ke arena.' : 'Perjalananmu di turnamen ini sudah selesai. Terima kasih sudah ikut!';
     if (you.bot && status !== 'open') note = 'Kamu tidak hadir, posisimu dimainkan bot pengganti. Hadiah untuk posisi bot tidak dibayarkan.';
-    const myPrize = i.payouts?.find((p) => p.name === you.name && !p.bot);
+    const myPrize = you.prize;
     if (myPrize) note = myPrize.status === 'menunggu data pencairan'
       ? `Selamat, kamu juara ${myPrize.place}! Isi data pencairan di bawah untuk menerima ${rupiah(myPrize.amount)}.`
       : `Selamat, kamu juara ${myPrize.place}! Hadiah ${rupiah(myPrize.amount)}: ${myPrize.status}.`;
@@ -873,7 +873,7 @@ function renderTurnamen() {
 
   // juara & hadiah
   $('tnStandings').replaceChildren(...(i?.payouts ? [el('ul', { class: 'champs' }, ...i.payouts.map((p) =>
-    el('li', {}, el('span', {}, `Juara ${p.place}: ${p.name}`), el('b', {}, `${rupiah(p.amount)} · ${p.status}`))))] : []));
+    el('li', {}, el('span', {}, `Juara ${p.place}: ${p.name}`), el('b', {}, rupiah(p.amount)))))] : []));
   $('tnBracket').replaceChildren(tnBracketView(i, you?.name));
   $('tnLog').replaceChildren(...(i?.log || []).slice().reverse().map((l) => el('li', {}, el('span', {}, l.text))));
 }

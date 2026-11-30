@@ -96,7 +96,16 @@ for (let i = 0; i < 400; i++) {
 console.log(`Penonton menonton ${await spectate}: OK`);
 assert.equal(info.status, 'done', 'turnamen selesai');
 assert.deepEqual(info.payouts.map((p) => p.amount), CLS.prizes);
-for (const p of info.payouts) assert.equal(p.status, p.bot ? BOT_PRIZE_STATUS : 'menunggu data pencairan', `status hadiah juara ${p.place}`);
+// publik hanya melihat nama & nominal; status pembayaran hanya untuk juara itu sendiri
+for (const p of info.payouts) assert.deepEqual(Object.keys(p).sort(), ['amount', 'name', 'place'], 'info publik tanpa status hadiah');
+assert.ok(!JSON.stringify(info).includes(BOT_PRIZE_STATUS), 'status hadiah bot tidak tampil publik');
+const mine = async (entryId) => (await (await fetch(`${HTTP}/tournament?id=${TID}&entry=${entryId}`)).json()).you;
+for (const p of info.payouts) {
+  const you = await mine(players.find((x) => x.name === p.name).entryId);
+  p.bot = you.bot;
+  if (you.bot) assert.equal(you.prize, null, 'peserta yang digantikan bot tidak mendapat hadiah');
+  else assert.deepEqual(you.prize, { place: p.place, amount: p.amount, status: 'menunggu data pencairan' });
+}
 // bot pengganti
 const allM = [...info.bracket.rounds.flatMap((r) => r.matches), info.bracket.bronze];
 assert.ok(!JSON.stringify(info.bracket).includes('(bot)'), 'bagan memakai nama pendaftar');
@@ -121,14 +130,14 @@ if (botChamp) {
 assert.ok((await api('/payout-info', { entryId: loser.entryId, method: 'DANA', number: '081234567890', owner: 'Orang Lain' })).error);
 assert.ok((await api('/payout-info', { entryId: champ.entryId, method: 'DANA', number: '0812-3456-7890', owner: 'Si Juara' })).ok);
 info = await api('');
-assert.equal(info.payouts.find((p) => p.place === human.place).status, 'diproses');
+assert.equal((await mine(champ.entryId)).prize.status, 'diproses');
 assert.ok(!JSON.stringify(info).includes('081234567890'), 'nomor e-wallet tidak bocor ke info publik');
 assert.equal(new Set(info.standings.map((s) => s.name)).size, 3);
 assert.ok(info.bracket.bronze.status === 'done', 'perebutan juara 3 dimainkan');
 console.log(`${CLS.name}, ${N} pemain, selesai dalam ${((Date.now() - t0) / 1000).toFixed(0)} dtk`);
 for (const r of info.bracket.rounds) console.log(`  ${r.name}: ${r.matches.map((m) => `${m.a} vs ${m.b} -> ${m.winner}${m.how === 'wo' ? ' (WO)' : ''}`).join(' | ')}`);
 console.log(`  Perebutan juara 3: ${info.bracket.bronze.a} vs ${info.bracket.bronze.b} -> ${info.bracket.bronze.winner}`);
-console.log(`  Juara: ${info.payouts.map((p) => `${p.place}. ${p.name} Rp${p.amount.toLocaleString('id-ID')} (${p.status})`).join(', ')}`);
+console.log(`  Juara: ${info.payouts.map((p) => `${p.place}. ${p.name} Rp${p.amount.toLocaleString('id-ID')} ${p.bot ? ' (bot, tidak dibayarkan)' : ''}`).join(', ')}`);
 for (const p of players) p.live.close();
 
 // Batal bila peserta kurang dari minimal (uji coba: minimal 2) -> HTM dikembalikan

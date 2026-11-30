@@ -307,11 +307,13 @@ export class TournamentRoom extends DurableObject {
         bronze: b.bronze && { id: 'BRONZE', a: name(b.bronze.a), b: name(b.bronze.b), winner: name(b.bronze.winner), status: b.bronze.status, how: b.bronze.how, watch: watch(b.bronze) },
       },
       standings: b && isFinished(b) ? standings(b).map((x) => ({ place: x.place, name: name(x.id) })) : null,
-      payouts: st.payouts && st.payouts.map(({ place, name: n, amount, status, bot }) => ({ place, name: n, amount, status, bot: !!bot })),
+      // publik: hanya nama & nominal. Status pembayaran hanya untuk juara yang bersangkutan (you.prize) dan admin.
+      payouts: st.payouts && st.payouts.map(({ place, name: n, amount }) => ({ place, name: n, amount })),
       refunded: st.refunds ? st.refunds.length : 0,
       log: st.log.slice(-8),
       you: me ? {
         entryId, name: me.name, paid: me.paid, checkedIn: me.checkedIn, alive: b ? this.alive(entryId) : null, bot: !!me.bot,
+        prize: (() => { const p = st.payouts?.find((x) => x.id === entryId && !x.bot); return p ? { place: p.place, amount: p.amount, status: p.status } : null; })(),
         payment: !me.paid && me.payment ? { qrUrl: me.payment.qrUrl, qrString: me.payment.qrString, expiresAt: me.payment.expiresAt, amount: me.payment.amount } : null,
       } : null,
     };
