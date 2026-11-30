@@ -21,12 +21,12 @@ HP pemain ──WebSocket──► Cloudflare Worker
 ## Uji coba lokal (tanpa akun apa pun)
 
 ```bash
-cd underground-fight/server
+cd tarung-online/server
 npm install
 npm run dev            # server di ws://localhost:8787
 
 # terminal lain
-cd underground-fight
+cd tarung-online
 npm start              # game di http://localhost:8080
 ```
 
@@ -49,22 +49,22 @@ Tes otomatis dua pemain bot: `cd server && npm test` (server lokal harus sedang 
 1. Buat akun di https://dash.cloudflare.com. Durable Objects tersedia di paket gratis (dengan penyimpanan SQLite); untuk trafik besar pertimbangkan paket Workers Paid.
 2. Di komputer:
    ```bash
-   cd underground-fight/server
+   cd tarung-online/server
    npx wrangler login
    ```
 3. Isi `wrangler.toml` bagian `[vars]`:
    - `SUPABASE_URL` dan `SUPABASE_ANON_KEY` dari langkah 1
-   - `ALLOWED_ORIGINS` = alamat web game, mis. `https://underground-fight.pages.dev`
+   - `ALLOWED_ORIGINS` = alamat web game, mis. `https://tarung-online.pages.dev`
 4. Simpan kunci rahasia (tidak masuk file):
    ```bash
    npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
    ```
-5. Deploy server: `npm run deploy`. Catat alamatnya, mis. `https://underground-fight.namaanda.workers.dev`.
+5. Deploy server: `npm run deploy`. Catat alamatnya, mis. `https://tarung-online.namaanda.workers.dev`.
 
 ## 3. Web game
 
 1. Isi `DEFAULT_SERVER` di `js/config.js` dengan alamat server tadi, diawali `wss://`.
-2. Upload folder `underground-fight` (tanpa folder `server`) ke **Cloudflare Pages** atau hosting statis lain.
+2. Upload folder `tarung-online` (tanpa folder `server`) ke **Cloudflare Pages** atau hosting statis lain.
 
 ## Fight Night (turnamen berhadiah)
 

@@ -1,13 +1,13 @@
-# Underground Fight Night 🥊
+# Tarung Online 🥊
 
-Game fighting PvP kartun 2D bertema pertarungan underground. Dibangun dengan HTML5 Canvas dan JavaScript murni, **tanpa dependensi**.
+Tarung Online: game fighting PvP kartun 2D dengan turnamen terjadwal **Fight Night**. Dibangun dengan HTML5 Canvas dan JavaScript murni, **tanpa dependensi**.
 
 > Status: **Tahap 1.5: core game, mode lawan bot, latihan, level 1-100, stats, kosmetik, dan misi harian.** Belum ada fitur online, akun, atau pembayaran. Progres disimpan di browser (localStorage).
 
 ## Cara menjalankan
 
 ```bash
-cd underground-fight
+cd tarung-online
 npm start          # atau: node server.js
 # buka http://localhost:8080
 ```
@@ -99,7 +99,7 @@ test/sim.mjs    Tes engine, latihan, dan progres
 
 ## Rencana tahap berikutnya
 
-1. ✅ **Core game**: 3 gaya bertarung, arena underground, mode lawan bot
+1. ✅ **Core game**: 3 gaya bertarung, arena jalanan, mode lawan bot
 1.5 ✅ **Progres**: latihan, level 1-100, stats, kosmetik, misi harian
 2. 🔶 **PvP online**: matchmaking & pertandingan Ranked di server sudah jalan (uji lokal). Belum: login Google, deploy. Lihat `SETUP-ONLINE.md`.
 3. 🔶 **Fight Night**: dua kelas, HTM Rp15rb. Kecil (tiap 2 hari, 16 slot, hadiah Rp60rb/30rb/15rb) dan Besar (tiap Sabtu, 32 slot, hadiah Rp100rb/80rb/50rb). Pendaftaran, check-in, bracket, WO, perebutan juara 3, bayar QRIS sudah jalan (uji lokal). Belum: akun Midtrans, login, deploy.

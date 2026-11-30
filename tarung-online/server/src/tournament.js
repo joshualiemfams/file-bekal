@@ -1,4 +1,4 @@
-// TournamentRoom: satu turnamen Underground Fight Night (satu Durable Object per tanggal).
+// TournamentRoom: satu turnamen Fight Night (Tarung Online) (satu Durable Object per tanggal).
 // Pendaftaran -> check-in -> bracket otomatis -> tiap pertandingan dijalankan MatchRoom -> juara & hadiah.
 import { DurableObject } from 'cloudflare:workers';
 import { classOf, schedule, buildBracket, reportResult, allMatches, findMatch, isFinished, payouts, standings, roundName } from '../../js/tournament.js';

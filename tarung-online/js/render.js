@@ -1,4 +1,4 @@
-// Gambar kartun 2D: petarung, arena underground, efek, dan HUD.
+// Gambar kartun 2D: petarung, arena Tarung Online, efek, dan HUD.
 import { STAGE } from './engine.js';
 
 const INK = '#1a1026';
@@ -555,8 +555,8 @@ function buildBackground() {
     g.strokeStyle = INK; g.lineWidth = 5; g.strokeRect(dx, 120, 180, 210);
   }
   // grafiti
-  graffiti(g, 'UNDERGROUND', 480, 150, 58, -0.04, ['#ff3fa4', '#ffd23f', '#33e1ff']);
-  graffiti(g, 'FIGHT NIGHT', 480, 205, 34, 0.03, ['#33e1ff', '#7aff5a', '#ffd23f']);
+  graffiti(g, 'TARUNG', 480, 150, 66, -0.04, ['#ff3fa4', '#ffd23f', '#33e1ff']);
+  graffiti(g, 'ONLINE', 480, 208, 38, 0.03, ['#33e1ff', '#7aff5a', '#ffd23f']);
   graffiti(g, 'GANG 7', 120, 170, 26, -0.15, ['#7aff5a', '#ff7a1a']);
   graffiti(g, 'JAGOAN!', 840, 175, 24, 0.12, ['#ffd23f', '#ff3fa4']);
   // lantai beton

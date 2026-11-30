@@ -1,4 +1,4 @@
-// Turnamen "Underground Fight Night" (kelas Kecil & Besar): gugur (single elimination), perebutan juara 3.
+// Turnamen "Fight Night" Tarung Online (kelas Kecil & Besar): gugur (single elimination), perebutan juara 3.
 // Logika murni (tanpa DOM, tanpa jaringan): dipakai server dan HP.
 
 const HOUR = 3600 * 1000;

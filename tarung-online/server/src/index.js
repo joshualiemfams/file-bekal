@@ -70,7 +70,7 @@ export default {
     if (url.pathname.startsWith('/admin/')) return admin(request, env, url);
 
     const isWs = request.headers.get('Upgrade') === 'websocket';
-    if (!isWs) return new Response('Underground Fight Night server', { status: 200 });
+    if (!isWs) return new Response('Tarung Online server', { status: 200 });
     if (!originAllowed(request, env)) return new Response('Origin tidak diizinkan', { status: 403 });
 
     if (url.pathname === '/lobby') {

@@ -1,9 +1,9 @@
 {
-  "name": "underground-fight",
+  "name": "tarung-online",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Game fighting PvP kartun 2D bertema underground fight.",
+  "description": "Tarung Online: game fighting PvP kartun 2D dengan turnamen Fight Night.",
   "scripts": {
     "start": "node server.js",
     "test": "node test/sim.mjs"
