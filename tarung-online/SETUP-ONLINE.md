@@ -66,6 +66,10 @@ Tes otomatis dua pemain bot: `cd server && npm test` (server lokal harus sedang 
 1. Isi `DEFAULT_SERVER` di `js/config.js` dengan alamat server tadi, diawali `wss://`.
 2. Upload folder `tarung-online` (tanpa folder `server`) ke **Cloudflare Pages** atau hosting statis lain.
 
+## Halaman info & legal
+
+`info.html` berisi Tentang, Harga & Hadiah, Syarat & Ketentuan (termasuk klausul perubahan ketentuan), Kebijakan Pengembalian Dana, Kebijakan Privasi, dan Kontak. Halaman ini dibutuhkan saat review payment gateway. **Bila angka di `CLASSES` (`js/tournament.js`) diubah, perbarui juga tabel harga di `info.html`.**
+
 ## Fight Night (turnamen berhadiah)
 
 Dua kelas, diatur di `js/tournament.js` (`CLASSES`):

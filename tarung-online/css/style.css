@@ -385,3 +385,6 @@ body.portrait .actions .kick { grid-area: 2 / 2; }
 .plist li span { font-weight: 800; margin-right: 6px; }
 .plist li small { color: var(--muted); }
 .plist li.me span { color: var(--pink); }
+
+.legal { text-align: center; font-size: 13px; color: var(--muted); margin: 10px 0 0; line-height: 1.8; }
+.legal a, .check a { color: var(--cyan); }

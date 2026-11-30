@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12062b">
+  <title>Tarung Online · Info, Harga & Ketentuan</title>
+  <meta name="description" content="Tarung Online: game fighting online dan turnamen Fight Night. Harga HTM, syarat & ketentuan, kebijakan pengembalian dana, kebijakan privasi, dan kontak.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #12062b; --panel: #1f0d3d; --panel-2: #2a1748; --line: #5a3d8a; --ink: #1a1026;
+      --fg: #f4f1ff; --muted: #c9b8ff; --yellow: #ffd23f; --pink: #ff3fa4; --cyan: #33e1ff;
+      --display: "Bangers", Impact, sans-serif; --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    body {
+      margin: 0; background: var(--bg) radial-gradient(circle at 50% 0%, #3d1466 0%, var(--bg) 60%) no-repeat;
+      color: var(--fg); font: 16px/1.6 var(--body);
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0 14px; }
+    .logo { margin: 0; font: 400 clamp(36px, 9vw, 52px)/0.95 var(--display); letter-spacing: 1px; color: var(--yellow); text-shadow: 3px 3px 0 var(--ink); }
+    .logo span { color: var(--pink); }
+    .play { display: inline-block; background: #7aff5a; color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 4px 0 var(--ink); padding: 8px 18px; font: 400 22px var(--display); letter-spacing: 1px; text-decoration: none; }
+    nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+    nav a { color: #fff; background: var(--panel-2); border: 2px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 700; text-decoration: none; }
+    nav a:focus-visible, .play:focus-visible, a:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+    section { background: var(--panel); border: 3px solid var(--ink); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; scroll-margin-top: 12px; }
+    h2 { margin: 0 0 8px; font: 400 28px var(--display); letter-spacing: 1px; color: var(--yellow); text-wrap: balance; }
+    h3 { margin: 16px 0 4px; font-size: 16px; color: var(--cyan); }
+    p, li { max-width: 68ch; }
+    ol, ul { padding-left: 22px; margin: 6px 0; }
+    li { margin: 4px 0; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .note { background: var(--panel-2); border-left: 4px solid var(--pink); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+    .table { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 420px; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 15px; }
+    th { color: var(--muted); font-weight: 700; }
+    td b { color: var(--yellow); }
+    a { color: var(--cyan); }
+    .contact { display: grid; gap: 8px; }
+    .contact div { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; }
+    .contact b { display: block; color: var(--muted); font-size: 13px; font-weight: 700; }
+    .contact span { user-select: all; font-size: 17px; font-weight: 700; }
+    footer { text-align: center; color: var(--muted); font-size: 13px; padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1 class="logo">Tarung <span>Online</span></h1>
+      <a class="play" href="./">Main sekarang</a>
+    </header>
+    <nav aria-label="Bagian halaman">
+      <a href="#tentang">Tentang</a>
+      <a href="#harga">Harga & Hadiah</a>
+      <a href="#syarat">Syarat & Ketentuan</a>
+      <a href="#pengembalian">Pengembalian Dana</a>
+      <a href="#privasi">Privasi</a>
+      <a href="#kontak">Kontak</a>
+    </nav>
+
+    <section id="tentang">
+      <h2>Tentang Tarung Online</h2>
+      <p>Tarung Online adalah game fighting online berbasis web yang bisa dimainkan langsung di browser HP maupun laptop, tanpa instal aplikasi. Pemain membuat jagoan sendiri, berlatih lewat minigame, naik level, mengoleksi kosmetik, dan bertanding melawan bot atau pemain lain.</p>
+      <p>Semua mode permainan <b>gratis</b>: latihan, lawan bot, Ranked online, dan Blackjack arcade (chip virtual gratis yang tidak bisa dibeli, ditukar, atau diuangkan). Satu-satunya yang berbayar adalah <b>tiket pendaftaran (HTM) turnamen Fight Night</b>.</p>
+      <p class="muted">Pengelola: Tarung Online (usaha perorangan), Indonesia.</p>
+    </section>
+
+    <section id="harga">
+      <h2>Harga & Hadiah</h2>
+      <p>Turnamen <b>Fight Night</b> adalah kompetisi esports berbasis kemampuan bermain. Hadiah bersifat tetap dan diumumkan sebelum pendaftaran dibuka, tidak bergantung pada jumlah uang yang terkumpul.</p>
+      <div class="table">
+        <table>
+          <thead><tr><th></th><th>Fight Night Kecil</th><th>Fight Night Besar</th></tr></thead>
+          <tbody>
+            <tr><td>Jadwal</td><td>Setiap 2 hari, 20.00 WIB</td><td>Setiap Sabtu, 21.00 WIB</td></tr>
+            <tr><td>HTM per peserta</td><td><b>Rp15.000</b></td><td><b>Rp15.000</b></td></tr>
+            <tr><td>Slot / minimal peserta</td><td>16 / 8</td><td>32 / 18</td></tr>
+            <tr><td>Juara 1</td><td><b>Rp60.000</b></td><td><b>Rp100.000</b></td></tr>
+            <tr><td>Juara 2</td><td><b>Rp30.000</b></td><td><b>Rp80.000</b></td></tr>
+            <tr><td>Juara 3</td><td><b>Rp15.000</b></td><td><b>Rp50.000</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Cara membeli</h3>
+      <ol>
+        <li>Buka game, masuk ke menu <b>Fight Night</b>, pilih kelas Kecil atau Besar.</li>
+        <li>Centang pernyataan usia 18+ dan persetujuan aturan, lalu tekan <b>Daftar</b>.</li>
+        <li>Bayar HTM lewat <b>QRIS</b> (DANA, OVO, GoPay, ShopeePay, atau m-banking apa pun) dalam 15 menit. Pembayaran diproses oleh Midtrans.</li>
+        <li>Status berubah menjadi terdaftar secara otomatis. Lakukan <b>check-in</b> 15 menit sebelum turnamen dimulai.</li>
+        <li>Saat turnamen berjalan, kamu dipanggil otomatis ke arena untuk bertanding.</li>
+      </ol>
+      <p class="muted">Tidak ada taruhan, tidak ada top up saldo, dan item di dalam game tidak dapat ditukar menjadi uang.</p>
+    </section>
+
+    <section id="syarat">
+      <h2>Syarat & Ketentuan</h2>
+      <p class="muted">Berlaku sejak 30 November 2026.</p>
+      <h3>1. Peserta</h3>
+      <ul>
+        <li>Turnamen berhadiah hanya untuk peserta berusia <b>18 tahun ke atas</b>, dinyatakan saat mendaftar. Tidak perlu mengunggah KTP.</li>
+        <li>Satu orang hanya boleh memakai satu akun.</li>
+      </ul>
+      <h3>2. Jalannya turnamen</h3>
+      <ul>
+        <li>Sistem gugur dengan perebutan juara 3. Tiap pertandingan best of 5 (menang 3 ronde), 90 detik per ronde. Stats semua peserta disamakan sehingga hasil ditentukan kemampuan bermain.</li>
+        <li>Unggulan berdasarkan poin rank. Bila jumlah peserta tidak genap, unggulan teratas langsung lolos ke babak berikutnya.</li>
+        <li>Wajib check-in dalam 15 menit terakhir sebelum mulai. Tidak masuk arena dalam 2 menit saat dipanggil dianggap kalah (WO). Koneksi terputus lebih dari 10 detik dianggap kalah.</li>
+        <li>Hasil pertandingan ditentukan oleh server Tarung Online dan bersifat final.</li>
+      </ul>
+      <h3>3. Hadiah</h3>
+      <ul>
+        <li>Hadiah dikirim ke e-wallet atau rekening pemenang <b>dalam 1x24 jam</b> setelah data pencairan diisi di dalam game. Nama pemilik akun tujuan harus sesuai dengan data yang diisi.</li>
+        <li>Pajak hadiah ditanggung penyelenggara. Pemenang menerima hadiah utuh.</li>
+      </ul>
+      <h3>4. Larangan</h3>
+      <ul>
+        <li>Joki, akun ganda, sengaja mengalah, memakai program curang, atau mengeksploitasi celah sistem dilarang. Pelanggaran berakibat diskualifikasi tanpa pengembalian HTM dan hadiah dibatalkan.</li>
+        <li>Taruhan dalam bentuk apa pun atas pertandingan Tarung Online dilarang.</li>
+      </ul>
+      <h3>5. Perubahan ketentuan</h3>
+      <div class="note">
+        Tarung Online dapat mengubah fitur, jadwal, aturan permainan, format turnamen, dan nilai hadiah sewaktu-waktu. Perubahan diumumkan di halaman ini dan di dalam game. Untuk turnamen yang pendaftarannya sudah dibuka, berlaku ketentuan yang tertera saat kamu mendaftar. Jika turnamen dibatalkan atau ketentuannya berubah sehingga merugikan peserta yang sudah membayar, HTM dikembalikan penuh.
+      </div>
+      <h3>6. Lain-lain</h3>
+      <ul>
+        <li>Ketentuan ini tunduk pada hukum Republik Indonesia. Keluhan dan sengketa diselesaikan terlebih dahulu secara musyawarah melalui kontak di bawah.</li>
+      </ul>
+    </section>
+
+    <section id="pengembalian">
+      <h2>Kebijakan Pengembalian Dana</h2>
+      <h3>HTM dikembalikan penuh bila:</h3>
+      <ul>
+        <li>Turnamen dibatalkan, termasuk karena peserta yang check-in kurang dari jumlah minimal.</li>
+        <li>Turnamen dibatalkan atau ketentuannya diubah sehingga merugikan peserta setelah kamu membayar.</li>
+        <li>Terjadi gangguan teknis dari sisi Tarung Online sehingga turnamen tidak dapat berjalan.</li>
+        <li>Pembayaran terpotong ganda, atau pembayaran berhasil tetapi pendaftaran tidak tercatat.</li>
+      </ul>
+      <h3>HTM tidak dikembalikan bila:</h3>
+      <ul>
+        <li>Peserta tidak melakukan check-in, tidak masuk arena saat dipanggil (WO), atau kalah dalam pertandingan.</li>
+        <li>Peserta didiskualifikasi karena melanggar Syarat & Ketentuan.</li>
+        <li>Gangguan koneksi internet dari sisi peserta.</li>
+      </ul>
+      <h3>Cara dan waktu pengembalian</h3>
+      <ul>
+        <li>Untuk turnamen yang dibatalkan, pengembalian diproses otomatis tanpa perlu diminta.</li>
+        <li>Untuk kasus lain, hubungi kami lewat email atau WhatsApp dengan menyebutkan nama jagoan, tanggal turnamen, dan bukti pembayaran.</li>
+        <li>Dana dikembalikan ke e-wallet atau rekening atas nama pembayar paling lambat <b>7 hari kerja</b>.</li>
+      </ul>
+    </section>
+
+    <section id="privasi">
+      <h2>Kebijakan Privasi</h2>
+      <h3>Data yang kami kumpulkan</h3>
+      <ul>
+        <li>Nama jagoan, tampilan karakter, level, skor, dan riwayat pertandingan.</li>
+        <li>Status pembayaran HTM dari Midtrans (nomor pesanan dan status). Kami <b>tidak</b> menyimpan data kartu, PIN, atau kata sandi e-wallet/bank kamu.</li>
+        <li>Untuk pemenang: nama pemilik serta nomor e-wallet atau rekening tujuan pencairan hadiah.</li>
+      </ul>
+      <h3>Penggunaan data</h3>
+      <ul>
+        <li>Menjalankan game, papan skor, dan turnamen; memproses pembayaran HTM dan pengembalian dana; mengirim hadiah; serta mencegah kecurangan.</li>
+        <li>Nama jagoan dan skor tampil di papan skor dan bagan turnamen. Nomor e-wallet/rekening <b>tidak pernah</b> ditampilkan ke pemain lain.</li>
+        <li>Data tidak dijual kepada pihak lain. Data hanya dibagikan kepada penyedia layanan yang diperlukan (Midtrans untuk pembayaran, penyedia server dan database).</li>
+      </ul>
+      <h3>Hak kamu</h3>
+      <ul>
+        <li>Kamu dapat meminta salinan atau penghapusan data lewat kontak di bawah. Data transaksi yang wajib disimpan menurut peraturan akan tetap disimpan sesuai ketentuan.</li>
+        <li>Kami melindungi data pribadi sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.</li>
+      </ul>
+    </section>
+
+    <section id="kontak">
+      <h2>Kontak</h2>
+      <p>Pertanyaan, keluhan, atau permintaan pengembalian dana:</p>
+      <div class="contact">
+        <div><b>Email</b><span>liemjofer@gmail.com</span></div>
+        <div><b>WhatsApp / HP</b><span>0819-3314-3255</span></div>
+      </div>
+      <p><a href="https://wa.me/6281933143255" rel="noopener">Chat WhatsApp</a> · <a href="mailto:liemjofer@gmail.com">Kirim email</a></p>
+      <p class="muted">Kami membalas pada hari kerja, biasanya dalam 1x24 jam.</p>
+    </section>
+
+    <footer>© 2026 Tarung Online · <a href="./">Kembali ke game</a></footer>
+  </div>
+</body>
+</html>
