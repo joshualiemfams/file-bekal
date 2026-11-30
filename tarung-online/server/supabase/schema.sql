@@ -1,4 +1,4 @@
--- Skema database Underground Fight Night (Supabase / PostgreSQL).
+-- Skema database Tarung Online (Supabase / PostgreSQL).
 -- Jalankan sekali di Supabase: Dashboard -> SQL Editor -> tempel file ini -> Run.
 
 -- ---------- Profil pemain ----------
