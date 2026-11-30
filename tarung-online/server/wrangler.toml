@@ -1,4 +1,4 @@
-name = "tarung-online"
+﻿name = "tarung-online"
 main = "src/index.js"
 compatibility_date = "2026-10-01"
 
@@ -24,7 +24,7 @@ new_sqlite_classes = ["TournamentRoom"]
 
 [vars]
 # Asal (origin) web game yang boleh terhubung, pisahkan dengan koma. Kosong = semua (hanya untuk uji coba).
-ALLOWED_ORIGINS = ""
+ALLOWED_ORIGINS = "https://tarung-online.pages.dev"
 # Isi setelah proyek Supabase dibuat (lihat SETUP-ONLINE.md). Kosong = mode tamu, rank tidak disimpan.
 SUPABASE_URL = ""
 SUPABASE_ANON_KEY = ""

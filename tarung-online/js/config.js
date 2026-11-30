@@ -1,6 +1,6 @@
 // Alamat server online (Cloudflare Worker). Diisi saat deploy, mis. 'wss://tarung-online.namaanda.workers.dev'.
 // Untuk uji coba bisa diganti lewat ?server=ws://localhost:8787 di alamat halaman (disimpan di perangkat ini).
-const DEFAULT_SERVER = '';
+const DEFAULT_SERVER = 'wss://tarung-online.tarungonline.workers.dev';
 
 function pick() {
   try {
