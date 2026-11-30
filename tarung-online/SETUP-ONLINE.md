@@ -87,7 +87,13 @@ Pertandingan turnamen lebih panjang dari Ranked biasa: **best of 5 (menang 3 ron
 Id turnamen = `<kelas>-<tanggal>`, mis. `kecil-2026-12-01`. API memakai `?class=kecil|besar`; admin memakai `?id=kecil-2026-12-01`.
 
 - Alur: daftar (24 jam sebelum mulai) → bayar → check-in (15 menit terakhir) → bracket otomatis berdasarkan poin rank →
-  peserta dipanggil ke arena → tidak hadir 2 menit = WO → final + perebutan juara 3 → pemenang mengisi e-wallet/rekening → hadiah dikirim.
+  peserta dipanggil ke arena → final + perebutan juara 3 → pemenang mengisi e-wallet/rekening → hadiah dikirim.
+- **Bot pengganti**: peserta yang sudah bayar tapi tidak check-in tetap masuk bagan dan dimainkan bot; peserta yang tidak masuk arena
+  dalam 2 menit saat dipanggil juga diganti bot sampai turnamen selesai. Level bot diatur `BOT_LEVEL` di `js/tournament.js` (sekarang `sulit`).
+  Hadiah posisi juara yang diraih bot **tidak dibayarkan** (status `tidak dibayarkan (bot)`), tercantum di S&K `info.html`.
+  Minimal peserta tetap dihitung dari yang check-in (manusia).
+- **Penonton**: siapa pun bisa menonton pertandingan turnamen yang sedang berlangsung lewat tombol Tonton di bagan
+  (`/match/<id>?watch=1`, maksimal 300 penonton per pertandingan, hanya menerima siaran, tombol dari penonton diabaikan).
 - Kurang dari minimal peserta yang check-in: turnamen batal, semua HTM tercatat untuk dikembalikan.
 - Uji coba lokal: `server/.dev.vars` berisi `TOURNAMENT_DEV=1` dan `TOURNAMENT_DEV_FREE=1` (tamu boleh daftar, HTM dianggap lunas, minimal 2 peserta, WO 5 detik).
   Mulai manual: `curl -X POST 'localhost:8787/tournament/dev/start?class=kecil' -d '{}'`. Tes otomatis: `node test/tournament.test.mjs` (kelas Besar, 8 pemain) atau `TCLASS=kecil N=10 node test/tournament.test.mjs`.

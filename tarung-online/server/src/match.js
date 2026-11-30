@@ -6,9 +6,12 @@ import { buildFighterDef } from '../../js/progress.js';
 import { encodeSnapshot, unpackInput } from '../../js/netcode.js';
 import { rankDelta, divisionOf } from '../../js/rank.js';
 import { recordMatch } from './identity.js';
+import { createBot, botInput } from '../../js/ai.js';
+import { BOT_LEVEL } from '../../js/tournament.js';
 
 const JOIN_TIMEOUT_MS = 15000;
 const RECONNECT_MS = 10000;
+const MAX_WATCHERS = 300;
 
 export class MatchRoom extends DurableObject {
   constructor(ctx, env) {
@@ -20,6 +23,9 @@ export class MatchRoom extends DurableObject {
     this.loop = null;
     this.ended = false;
     this.goneAt = [0, 0];
+    this.bots = [null, null];     // turnamen: bot pengganti untuk peserta yang tidak hadir
+    this.absent = [];             // entry turnamen yang digantikan bot di pertandingan ini
+    this.watchers = new Set();    // penonton (hanya pertandingan turnamen)
   }
 
   async fetch(request) {
@@ -30,12 +36,15 @@ export class MatchRoom extends DurableObject {
       this.players = players;
       this.tournament = tournament || null;
       this.createdAt = Date.now();
-      // batalkan (atau WO untuk turnamen) bila pemain tidak datang
+      for (const p of players) if (p.bot) this.bots[p.side] = createBot(BOT_LEVEL);
+      if (this.bots[0] && this.bots[1]) { this.start(); return new Response('ok'); }
+      // ranked: batalkan bila pemain tidak datang. turnamen: yang tidak datang diganti bot
       this.joinTimer = setTimeout(() => this.cancelIfNotStarted(), joinTimeoutMs || JOIN_TIMEOUT_MS);
       return new Response('ok');
     }
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Perlu WebSocket', { status: 426 });
     if (!this.players) return new Response('Pertandingan tidak ditemukan', { status: 404 });
+    if (url.searchParams.get('watch') === '1') return this.watch();
     const key = url.searchParams.get('key');
     const p = this.players.find((x) => x.key === key);
     if (!p) return new Response('Kunci tidak valid', { status: 403 });
@@ -44,6 +53,12 @@ export class MatchRoom extends DurableObject {
     const [client, server] = Object.values(pair);
     server.accept();
     const side = p.side;
+    if (this.bots[side]) {
+      // posisi ini sudah dimainkan bot (terlambat masuk arena)
+      server.send(JSON.stringify({ t: 'cancel', message: 'Kamu terlambat masuk arena. Posisimu dimainkan bot pengganti.' }));
+      server.close(1000, 'diganti bot');
+      return new Response(null, { status: 101, webSocket: client });
+    }
     if (this.sockets[side]) { try { this.sockets[side].close(1000, 'diganti'); } catch { /* abaikan */ } }
     this.sockets[side] = server;
     this.goneAt[side] = 0;
@@ -52,28 +67,57 @@ export class MatchRoom extends DurableObject {
     server.addEventListener('error', () => this.onClose(side, server));
 
     if (this.match) this.sendStart(side); // menyambung kembali
-    else if (this.sockets[0] && this.sockets[1]) this.start();
+    else if ([0, 1].every((s) => this.sockets[s] || this.bots[s])) this.start();
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  // Penonton: hanya menerima keadaan pertandingan, tidak bisa mengirim tombol
+  watch() {
+    if (!this.tournament) return new Response('Hanya pertandingan turnamen yang bisa ditonton', { status: 403 });
+    if (this.ended) return new Response('Pertandingan sudah selesai', { status: 410 });
+    if (this.watchers.size >= MAX_WATCHERS) return new Response('Penonton penuh', { status: 503 });
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    server.accept();
+    this.watchers.add(server);
+    const drop = () => this.watchers.delete(server);
+    server.addEventListener('close', drop);
+    server.addEventListener('error', drop);
+    server.addEventListener('message', (e) => {
+      let msg; try { msg = JSON.parse(e.data); } catch { return; }
+      if (msg.t === 'ping') { try { server.send(JSON.stringify({ t: 'pong', c: msg.c })); } catch { /* abaikan */ } }
+    });
+    if (this.match) server.send(JSON.stringify(this.startMsg(-1)));
+    else server.send(JSON.stringify({ t: 'wait', message: 'Menunggu kedua petarung masuk arena...' }));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  toWatchers(text) {
+    for (const ws of this.watchers) { try { ws.send(text); } catch { this.watchers.delete(ws); } }
+  }
+
   publicPlayers() {
-    return this.players.map((p) => ({ ...p.profile, rank: p.rank, division: divisionOf(p.rank).name, verified: p.verified }));
+    return this.players.map((p, s) => ({ ...p.profile, rank: p.rank, division: divisionOf(p.rank).name, verified: p.verified, bot: !!this.bots[s] }));
   }
 
   format() { return this.tournament ? TOURNAMENT_FORMAT : { roundsToWin: 2, roundTime: 60, hpMult: 1 }; }
 
-  sendStart(side) {
+  startMsg(you) {
     const f = this.format();
-    this.send(side, { t: 'start', you: side, players: this.publicPlayers(), mode: this.tournament ? 'tournament' : 'ranked', roundTime: f.roundTime, roundsToWin: f.roundsToWin, hpMult: f.hpMult, fps: FPS });
+    return { t: 'start', you, players: this.publicPlayers(), mode: this.tournament ? 'tournament' : 'ranked', roundTime: f.roundTime, roundsToWin: f.roundsToWin, hpMult: f.hpMult, fps: FPS };
   }
+
+  sendStart(side) { this.send(side, this.startMsg(side)); }
 
   start() {
     clearTimeout(this.joinTimer);
+    if (this.match) return;
     const defs = this.players.map((p) => buildFighterDef({
       name: p.profile.name, style: p.profile.style, stats: {}, look: p.profile.look, build: p.profile.build, level: p.profile.level,
     }));
     this.match = new Match(defs[0], defs[1], this.format());
     this.sendStart(0); this.sendStart(1);
+    this.toWatchers(JSON.stringify(this.startMsg(-1)));
     const step = 1000 / FPS;
     let last = Date.now(), acc = 0;
     this.loop = setInterval(() => {
@@ -89,9 +133,14 @@ export class MatchRoom extends DurableObject {
     for (const s of [0, 1]) {
       if (this.goneAt[s] && Date.now() - this.goneAt[s] > RECONNECT_MS) return this.finish(1 - s, 'putus');
     }
-    m.update([unpackInput(this.inputs[0]), unpackInput(this.inputs[1])]);
+    const [f0, f1] = m.fighters;
+    m.update([
+      this.bots[0] ? botInput(this.bots[0], f0, f1) : unpackInput(this.inputs[0]),
+      this.bots[1] ? botInput(this.bots[1], f1, f0) : unpackInput(this.inputs[1]),
+    ]);
     const snap = JSON.stringify(encodeSnapshot(m));
     for (const s of [0, 1]) if (this.sockets[s]) { try { this.sockets[s].send(snap); } catch { /* abaikan */ } }
+    if (this.watchers.size) this.toWatchers(snap);
     if (m.phase === 'matchEnd') this.finish(m.result.winner, 'selesai');
   }
 
@@ -107,36 +156,45 @@ export class MatchRoom extends DurableObject {
     }
     const [a, b] = this.players;
     const score = winner === -1 ? 0.5 : winner === 0 ? 1 : 0;
-    const d0 = rankDelta(a.rank, b.rank, score);
-    const d1 = rankDelta(b.rank, a.rank, 1 - score);
+    // poin rank hanya berubah untuk yang benar-benar bermain (bukan bot pengganti)
+    const d0 = this.bots[0] ? 0 : rankDelta(a.rank, b.rank, score);
+    const d1 = this.bots[1] ? 0 : rankDelta(b.rank, a.rank, 1 - score);
+    const uid = (p, s) => (this.bots[s] ? null : p.uid);
     const persisted = await recordMatch(this.env, {
-      match_id: this.matchId, p1: a.uid, p2: b.uid, winner, delta1: a.uid ? d0 : 0, delta2: b.uid ? d1 : 0, how,
+      match_id: this.matchId, p1: uid(a, 0), p2: uid(b, 1), winner, delta1: uid(a, 0) ? d0 : 0, delta2: uid(b, 1) ? d1 : 0, how,
     });
     const stats = this.match ? this.match.fighters.map((f) => f.stats) : [null, null];
-    const msg = { t: 'end', winner, how, delta: [d0, d1], ranks: [a.rank + d0, b.rank + d1], verified: [a.verified, b.verified], persisted, stats };
+    const msg = { t: 'end', winner, how, delta: [d0, d1], ranks: [a.rank + d0, b.rank + d1], verified: [a.verified, b.verified], persisted, stats, bots: this.bots.map(Boolean) };
     this.send(0, msg); this.send(1, msg);
+    this.toWatchers(JSON.stringify({ ...msg, delta: undefined, ranks: undefined }));
     if (this.tournament) await this.reportToTournament(winner, how);
-    setTimeout(() => { for (const s of [0, 1]) { try { this.sockets[s]?.close(1000, 'selesai'); } catch { /* abaikan */ } } }, 1500);
+    setTimeout(() => {
+      for (const s of [0, 1]) { try { this.sockets[s]?.close(1000, 'selesai'); } catch { /* abaikan */ } }
+      for (const ws of this.watchers) { try { ws.close(1000, 'selesai'); } catch { /* abaikan */ } }
+      this.watchers.clear();
+    }, 1500);
   }
 
   async reportToTournament(winner, how) {
     const t = this.tournament;
     const stub = this.env.TOURNAMENT.get(this.env.TOURNAMENT.idFromName(t.id));
     await stub.fetch(`https://tournament/tournament/result?id=${encodeURIComponent(t.id)}`, {
-      method: 'POST', body: JSON.stringify({ match: t.match, winnerEntry: t.entries[winner], how }),
+      method: 'POST', body: JSON.stringify({ match: t.match, winnerEntry: t.entries[winner], how, absent: this.absent }),
     });
   }
 
   async cancelIfNotStarted() {
-    if (this.match) return;
+    if (this.match || this.ended) return;
     if (this.tournament) {
-      // WO: yang hadir menang; bila keduanya tidak hadir, unggulan lebih tinggi (sisi 0) lolos
-      const here = [0, 1].filter((s) => this.sockets[s]);
-      const winner = here.length === 1 ? here[0] : 0;
-      this.ended = true;
-      const msg = { t: 'end', winner, how: 'wo', delta: [0, 0], ranks: this.players.map((p) => p.rank), verified: this.players.map((p) => p.verified), persisted: false, stats: [null, null] };
-      for (const s of here) this.send(s, msg);
-      await this.reportToTournament(winner, 'wo');
+      // peserta yang tidak masuk arena digantikan bot pengganti; pertandingan tetap dimainkan
+      for (const s of [0, 1]) {
+        if (!this.sockets[s] && !this.bots[s]) {
+          this.bots[s] = createBot(BOT_LEVEL);
+          this.goneAt[s] = 0;
+          this.absent.push(this.tournament.entries[s]);
+        }
+      }
+      this.start();
       return;
     }
     this.ended = true;
@@ -160,7 +218,8 @@ export class MatchRoom extends DurableObject {
     this.inputs[side] = 0;
     if (!this.ended) {
       this.goneAt[side] = Date.now();
-      if (!this.match) this.cancelIfNotStarted();
+      // ranked: batal. turnamen: tunggu batas waktu masuk arena, lalu diganti bot
+      if (!this.match && !this.tournament) this.cancelIfNotStarted();
     }
   }
 

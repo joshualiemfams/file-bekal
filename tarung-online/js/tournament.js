@@ -8,8 +8,13 @@ const BASE = {
   fee: 15000,             // HTM (Rp)
   regOpenHours: 24,       // pendaftaran dibuka 24 jam sebelum mulai
   checkinMinutes: 15,     // check-in 15 menit terakhir sebelum mulai
-  noShowSeconds: 120,     // tidak masuk arena dalam 2 menit = kalah WO
+  noShowSeconds: 120,     // tidak masuk arena dalam 2 menit = digantikan bot pengganti
 };
+
+// Bot pengganti untuk peserta yang tidak check-in atau tidak masuk arena saat dipanggil.
+// Level dari js/ai.js. Hadiah untuk posisi yang diraih bot tidak dibayarkan (menjadi milik penyelenggara).
+export const BOT_LEVEL = 'sulit';
+export const BOT_PRIZE_STATUS = 'tidak dibayarkan (bot)';
 
 // Dua kelas turnamen. Hadiah tetap, diumumkan sebelum pendaftaran.
 // Kurang dari minPlayers yang check-in: dibatalkan, HTM dikembalikan penuh.

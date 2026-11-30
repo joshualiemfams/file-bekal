@@ -133,8 +133,12 @@ function setScene(s) {
   document.body.dataset.scene = s;
   topbar.classList.remove('hide');
   const playing = s === 'fight' || s === 'minigame';
-  touchUI.classList.toggle('show', playing && isTouch);
-  $('pauseBtn').classList.toggle('show', playing && !game.online); // pertandingan online tidak bisa dijeda
+  const watching = s === 'fight' && game.spectating;
+  touchUI.classList.toggle('show', playing && isTouch && !watching);
+  // pertandingan online tidak bisa dijeda; saat menonton tombol ini jadi "keluar"
+  $('pauseBtn').classList.toggle('show', playing && (!game.online || watching));
+  $('pauseBtn').textContent = watching ? '✕' : '⏸';
+  $('pauseBtn').setAttribute('aria-label', watching ? 'Berhenti menonton' : 'Jeda');
   $('create').hidden = s !== 'create';
   $('hub').hidden = s !== 'hub';
   $('reward').hidden = s !== 'reward';
@@ -144,7 +148,10 @@ function setScene(s) {
   if (s === 'hub') renderHub();
 }
 
-$('pauseBtn').addEventListener('click', () => { if (game.scene === 'fight' || game.scene === 'minigame') game.paused = !game.paused; });
+$('pauseBtn').addEventListener('click', () => {
+  if (game.scene === 'fight' && game.spectating) { stopWatching(); return; }
+  if (game.scene === 'fight' || game.scene === 'minigame') game.paused = !game.paused;
+});
 const muteBtn = $('muteBtn');
 muteBtn.addEventListener('click', () => { sfx.unlock(); sfx.muted = !sfx.muted; muteBtn.textContent = sfx.muted ? '🔇' : '🔊'; });
 
@@ -557,6 +564,7 @@ function startOnlineSearch() {
 
 $('onlineBtn').addEventListener('click', () => { sfx.confirm(); startOnlineSearch(); });
 $('searchCancel').addEventListener('click', () => {
+  if (online.state === 'watching') { sfx.blip(); stopWatching(); return; }
   try { online.lobby?.send(JSON.stringify({ t: 'leave' })); } catch { /* abaikan */ }
   closeOnline(); sfx.blip(); setScene('hub');
 });
@@ -574,9 +582,9 @@ function connectMatch() {
       for (const ev of game.match.events) handleEvent(ev, game.match);
     } else if (m.t === 'start') {
       if (game.match?.online && online.state === 'playing') return; // menyambung ulang
-      const defs = m.players.map((p) => buildFighterDef({ name: p.name, style: p.style, stats: {}, look: p.look, build: p.build, level: p.level }));
+      const defs = m.players.map((p) => buildFighterDef({ name: botTag(p), style: p.style, stats: {}, look: p.look, build: p.build, level: p.level }));
       game.match = new RemoteMatch(defs[0], defs[1], m.roundTime, { roundsToWin: m.roundsToWin || 2, hpMult: m.hpMult || 1 });
-      game.mySide = m.you; game.online = true; game.bot = null;
+      game.mySide = m.you; game.online = true; game.spectating = false; game.bot = null;
       game.fx = new FX(); game.paused = false; game.endT = 0; game.fightT = -1; game.combo = [null, null];
       online.state = 'playing'; online.opponent = m.players[1 - m.you];
       setScene('fight');
@@ -599,6 +607,13 @@ function connectMatch() {
 
 function stepOnline() {
   const ws = online.ws;
+  if (game.spectating) {
+    // penonton: tidak mengirim tombol; Esc / tombol ✕ untuk keluar
+    if (input.consume('Escape', 'KeyP', 'KeyQ')) { sfx.blip(); stopWatching(); return; }
+    if (ws && ws.readyState === 1 && game.t % 120 === 0) ws.send(JSON.stringify({ t: 'ping', c: performance.now() }));
+    if (online.endMsg && ++game.endT === 110) finishWatch();
+    return;
+  }
   if (ws && ws.readyState === 1) {
     const b = packInput(input.players()[0]);
     if (b !== online.lastInput) { ws.send(JSON.stringify({ t: 'i', b })); online.lastInput = b; }
@@ -668,13 +683,17 @@ async function tnRefresh(cls) {
   if (game.scene === 'hub' && game.tab === 'turnamen') renderTurnamen();
 }
 
-// Satu koneksi langsung per kelas yang kamu ikuti, agar dipanggil otomatis ke arena
+// Satu koneksi langsung per kelas: peserta dipanggil otomatis ke arena, penonton melihat bagan & pertandingan live
 function tnConnectLive(cls) {
-  const id = tn.info[cls]?.id, entry = id && tnEntry(id);
-  if (!entry || tn.liveFor[cls] === entry) return;
+  const id = tn.info[cls]?.id;
+  if (!id) return;
+  const entry = tnEntry(id) || '';
+  // penonton cukup tersambung saat turnamen berjalan
+  if (!entry && tn.info[cls]?.status !== 'running') return;
+  if (tn.liveFor[cls] === entry) return;
   try { tn.live[cls]?.close(); } catch { /* abaikan */ }
   tn.liveFor[cls] = entry;
-  const ws = new WebSocket(`${SERVER_URL}/tournament/live?class=${cls}&entry=${encodeURIComponent(entry)}`);
+  const ws = new WebSocket(`${SERVER_URL}/tournament/live?class=${cls}${entry ? `&entry=${encodeURIComponent(entry)}` : ''}`);
   tn.live[cls] = ws;
   ws.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
@@ -682,6 +701,68 @@ function tnConnectLive(cls) {
     else if (m.t === 'yourMatch') tnEnterMatch(m, cls);
   };
   ws.onclose = () => { if (tn.liveFor[cls] === entry) { tn.liveFor[cls] = null; setTimeout(() => tnRefresh(cls), 3000); } };
+}
+
+// ---------- Menonton pertandingan turnamen (spectate) ----------
+const botTag = (p) => (p.bot ? `${p.name} (BOT)` : p.name);
+
+function tnWatch(m, cls, stage) {
+  if (online.state === 'playing' || !m.watch) return;
+  closeOnline();
+  game.mode = { type: 'tournament', cls, watching: true, stage: `${CLASSES[cls].name} · ${stage}` };
+  online.state = 'watching'; online.endMsg = null; online.tries = 0;
+  $('searchTitle').textContent = `Menonton · ${stage}`;
+  $('vsBox').hidden = false;
+  $('vsMe').textContent = m.a || '-'; $('vsMeInfo').textContent = '';
+  $('vsOp').textContent = m.b || '-'; $('vsOpInfo').textContent = '';
+  $('searchInfo').textContent = 'Menghubungkan...';
+  $('searchNote').textContent = 'Mode penonton: hanya menonton, tanpa taruhan.';
+  $('searchCancel').hidden = false;
+  setScene('search');
+  const ws = new WebSocket(`${SERVER_URL}/match/${m.watch}?watch=1`);
+  online.ws = ws;
+  ws.onmessage = (e) => {
+    let d; try { d = JSON.parse(e.data); } catch { return; }
+    if (d.t === 's' && game.match?.online) {
+      game.match.apply(d);
+      for (const ev of game.match.events) handleEvent(ev, game.match);
+    } else if (d.t === 'wait') {
+      $('searchInfo').textContent = d.message;
+    } else if (d.t === 'start') {
+      const defs = d.players.map((p) => buildFighterDef({ name: botTag(p), style: p.style, stats: {}, look: p.look, build: p.build, level: p.level }));
+      game.match = new RemoteMatch(defs[0], defs[1], d.roundTime, { roundsToWin: d.roundsToWin || 2, hpMult: d.hpMult || 1 });
+      game.mySide = -1; game.online = true; game.spectating = true; game.bot = null;
+      game.fx = new FX(); game.paused = false; game.endT = 0; game.fightT = -1; game.combo = [null, null];
+      online.watchPlayers = d.players;
+      setScene('fight');
+    } else if (d.t === 'end') {
+      online.endMsg = d;
+      if (!game.match?.online) finishWatch();
+    } else if (d.t === 'pong') online.ping = Math.round(performance.now() - d.c);
+  };
+  ws.onerror = () => { if (online.state === 'watching' && !game.match?.online) searchFail('Pertandingan tidak bisa ditonton (mungkin sudah selesai).'); };
+  ws.onclose = () => { if (online.state === 'watching' && !online.endMsg) stopWatching('Siaran pertandingan terputus.'); };
+}
+
+function stopWatching(msg) {
+  closeOnline();
+  game.online = false; game.spectating = false;
+  game.tab = 'turnamen'; tn.cls = game.mode?.cls || tn.cls;
+  setScene('hub');
+  if (msg) toast(msg);
+}
+
+function finishWatch() {
+  const e = online.endMsg, ps = online.watchPlayers || [];
+  const w = e?.winner;
+  const winner = w === 0 || w === 1 ? botTag(ps[w] || { name: '-' }) : null;
+  const how = e?.how === 'putus' ? ' (lawan terputus)' : e?.how === 'menyerah' ? ' (menyerah)' : e?.how === 'damage' ? ' (unggul damage)' : '';
+  const score = game.match ? `${game.match.fighters[0].wins}-${game.match.fighters[1].wins}` : '-';
+  closeOnline();
+  game.online = false; game.spectating = false;
+  showReward(winner ? `${winner} menang!` : 'Pertandingan selesai', `${game.mode?.stage || 'Fight Night'}${how}`,
+    [['Skor ronde', score], ...ps.map((p, i) => [`Pukulan kena · ${botTag(p)}`, e?.stats?.[i]?.hits ?? '-'])], []);
+  $('againBtn').textContent = 'Lihat bracket';
 }
 
 function tnEnterMatch(m, cls) {
@@ -716,9 +797,11 @@ function tnRulesFor(c) {
   return [
     `${c.when}. HTM ${rupiah(c.fee)}, slot ${c.slots} orang. Hadiah tetap: juara 1 ${rupiah(p1)}, juara 2 ${rupiah(p2)}, juara 3 ${rupiah(p3)}.`,
     `Minimal ${c.minPlayers} peserta. Kalau kurang, turnamen dibatalkan dan HTM dikembalikan penuh.`,
-    'Pendaftaran dibuka 24 jam sebelum mulai. Check-in wajib di 15 menit terakhir; yang tidak check-in tidak ikut bracket dan HTM tidak dikembalikan.',
+    'Pendaftaran dibuka 24 jam sebelum mulai. Check-in wajib di 15 menit terakhir; yang tidak check-in tetap ada di bagan tetapi dimainkan bot pengganti, dan HTM tidak dikembalikan.',
     'Sistem gugur, ada perebutan juara 3. Tiap pertandingan best of 5 (menang 3 ronde), 90 detik per ronde, darah +30%: lebih panjang dari pertandingan biasa supaya skill yang menentukan. Stats semua peserta disamakan. Unggulan berdasarkan poin rank; bila peserta tidak genap, unggulan teratas langsung ke babak berikutnya (bye).',
-    'Tidak masuk arena dalam 2 menit saat dipanggil = kalah WO. Koneksi putus lebih dari 10 detik = kalah.',
+    'Tidak masuk arena dalam 2 menit saat dipanggil = posisimu dimainkan bot pengganti (level sulit) sampai turnamen selesai. Koneksi putus lebih dari 10 detik = kalah.',
+    'Bot pengganti bertanding sungguhan dan bisa lolos ke babak berikutnya. Hadiah untuk posisi juara yang diraih bot tidak dibayarkan kepada siapa pun dan menjadi milik penyelenggara. Nama bot ditandai "(bot)" di bagan.',
+    'Semua pertandingan yang sedang berlangsung bisa ditonton siapa saja dari bagan (tombol Tonton).',
     'Peserta menyatakan berusia 18 tahun ke atas saat mendaftar. Tidak perlu upload KTP.',
     'Hadiah dikirim ke e-wallet atau rekening pemenang dalam 1x24 jam setelah data pencairan diisi. Nama pemilik akun dicocokkan otomatis. Pajak hadiah ditanggung penyelenggara: pemenang menerima hadiah utuh.',
     'Satu orang satu akun. Joki, akun ganda, atau sengaja mengalah = diskualifikasi tanpa pengembalian HTM.',
@@ -771,7 +854,8 @@ function renderTurnamen() {
     note = !you.paid ? 'Menunggu pembayaran HTM.' : !you.checkedIn ? 'Kamu terdaftar. Jangan lupa check-in 15 menit sebelum mulai.'
       : status === 'open' ? 'Sudah check-in. Tunggu turnamen dimulai, kamu akan dipanggil otomatis ke arena.'
       : you.alive ? 'Kamu masih bertanding. Tetap di halaman ini, kamu akan dipanggil ke arena.' : 'Perjalananmu di turnamen ini sudah selesai. Terima kasih sudah ikut!';
-    const myPrize = i.payouts?.find((p) => p.name === you.name);
+    if (you.bot && status !== 'open') note = 'Kamu tidak hadir, posisimu dimainkan bot pengganti. Hadiah untuk posisi bot tidak dibayarkan.';
+    const myPrize = i.payouts?.find((p) => p.name === you.name && !p.bot);
     if (myPrize) note = myPrize.status === 'menunggu data pencairan'
       ? `Selamat, kamu juara ${myPrize.place}! Isi data pencairan di bawah untuk menerima ${rupiah(myPrize.amount)}.`
       : `Selamat, kamu juara ${myPrize.place}! Hadiah ${rupiah(myPrize.amount)}: ${myPrize.status}.`;
@@ -796,13 +880,19 @@ function renderTurnamen() {
 
 // ---------- Bagan turnamen ----------
 // Kolom per babak + garis penghubung; final, juara, dan perebutan juara 3 di kanan.
-function tnMatchBox(m, me, extra = '') {
+function tnMatchBox(m, me, extra = '', stage = '') {
   const pending = (n) => n || (m.how === 'bye' ? 'bye' : m.how === 'kosong' ? '-' : 'menunggu');
   const row = (n) => el('div', { class: `bm-p${m.winner && m.winner === n ? ' w' : ''}${m.winner && n && m.winner !== n ? ' l' : ''}${!n ? ' tbd' : ''}` },
     el('span', {}, pending(n)), m.winner && m.winner === n ? el('b', {}, m.how === 'wo' ? 'WO' : '✓') : '');
   const mine = me && (m.a === me || m.b === me);
+  let watchBtn = '';
+  if (m.status === 'live' && m.watch && !mine) {
+    const cls = tn.cls;
+    watchBtn = el('button', { type: 'button', class: 'bm-watch' }, '👁 Tonton');
+    watchBtn.onclick = () => { sfx.confirm(); tnWatch(m, cls, stage); };
+  }
   return el('div', { class: `bm${mine ? ' me' : ''}${m.status === 'live' ? ' live' : ''}${extra}` },
-    m.status === 'live' ? el('i', { class: 'bm-live' }, 'LIVE') : '', row(m.a), row(m.b));
+    m.status === 'live' ? el('i', { class: 'bm-live' }, 'LIVE') : '', row(m.a), row(m.b), watchBtn);
 }
 
 function tnBracketView(i, me) {
@@ -821,10 +911,10 @@ function tnBracketView(i, me) {
   const cols = R.map((r, ri) => {
     const ms = r.matches;
     let body;
-    if (ri === last) body = [tnMatchBox(ms[0], me, ' final')];
+    if (ri === last) body = [tnMatchBox(ms[0], me, ' final', r.name)];
     else {
       body = [];
-      for (let k = 0; k < ms.length; k += 2) body.push(el('div', { class: 'bpair' }, tnMatchBox(ms[k], me), tnMatchBox(ms[k + 1], me)));
+      for (let k = 0; k < ms.length; k += 2) body.push(el('div', { class: 'bpair' }, tnMatchBox(ms[k], me, '', r.name), tnMatchBox(ms[k + 1], me, '', r.name)));
     }
     return el('div', { class: `bcol${ri === 0 ? ' first' : ''}${ri === last ? ' last' : ''}` }, el('h3', {}, r.name), el('div', { class: 'bcol-body' }, ...body));
   });
@@ -833,9 +923,22 @@ function tnBracketView(i, me) {
     el('div', { class: `bchamp${final.winner ? ' won' : ''}` }, el('span', { class: 'trophy', 'aria-hidden': 'true' }, '🏆'), el('b', {}, final.winner || '?'))));
   const bronze = i.bracket.bronze;
   const tree = el('div', { class: 'btree', style: `--rows:${R[0].matches.length}` }, ...cols, champ);
+  // daftar pertandingan yang sedang berlangsung, agar mudah ditonton dari HP
+  const live = [...R.flatMap((r) => r.matches.map((m) => [m, r.name])), ...(bronze ? [[bronze, 'Perebutan juara 3']] : [])]
+    .filter(([m]) => m.status === 'live' && m.watch);
+  const liveList = live.length ? el('div', { class: 'live-list' }, el('h3', {}, `Sedang tanding (${live.length})`),
+    ...live.map(([m, stage]) => {
+      const mine = me && (m.a === me || m.b === me);
+      const b = el('button', { type: 'button', class: 'btn small' }, mine ? 'Pertandinganmu' : '👁 Tonton');
+      b.disabled = !!mine;
+      const cls = tn.cls;
+      b.onclick = () => { sfx.confirm(); tnWatch(m, cls, stage); };
+      return el('div', { class: 'live-row' }, el('span', {}, el('small', {}, stage), ` ${m.a} vs ${m.b}`), b);
+    })) : '';
   return el('div', { class: 'bracket-wrap' },
+    liveList,
     el('div', { class: 'bscroll' }, tree),
-    bronze ? el('div', { class: 'bronze' }, el('h3', {}, 'Perebutan juara 3'), tnMatchBox(bronze, me, ' bronzem')) : '',
+    bronze ? el('div', { class: 'bronze' }, el('h3', {}, 'Perebutan juara 3'), tnMatchBox(bronze, me, ' bronzem', 'Perebutan juara 3')) : '',
     el('p', { class: 'hint small' }, 'Geser bagan ke samping untuk melihat semua babak.'));
 }
 
@@ -849,6 +952,8 @@ function tnPayTick() {
     : 'Waktu bayar habis. Daftar ulang untuk mendapat kode baru.';
 }
 setInterval(() => { if (game.scene === 'hub' && game.tab === 'turnamen') tnPayTick(); }, 1000);
+// penonton tanpa koneksi langsung: cek berkala agar bagan & tombol Tonton muncul saat turnamen dimulai
+setInterval(() => { if (game.scene === 'hub' && game.tab === 'turnamen' && tn.liveFor[tn.cls] == null) tnRefresh(tn.cls); }, 20000);
 
 $('tnRegister').addEventListener('click', async () => {
   sfx.confirm();
@@ -1221,7 +1326,11 @@ function renderFightScreen(L) {
   drawHUD(ctx, m, game.t, [a.def.name + tag(0), b.def.name + tag(1)], L.w);
   if (game.online) {
     ctx.font = '700 12px system-ui, sans-serif'; ctx.fillStyle = online.ping > 150 ? '#ff7a7a' : '#7aff5a'; ctx.textAlign = 'right';
-    ctx.fillText(online.reconnecting ? 'Menyambung ulang...' : `ONLINE · ${online.ping} ms`, L.w - 10, L.h - 10);
+    ctx.fillText(online.reconnecting ? 'Menyambung ulang...' : `${game.spectating ? 'MENONTON' : 'ONLINE'} · ${online.ping} ms`, L.w - 10, L.h - 10);
+    if (game.spectating) {
+      ctx.textAlign = 'left'; ctx.fillStyle = '#ffd23f';
+      ctx.fillText(`👁 ${game.mode?.stage || 'Fight Night'}`, 10, L.h - 10);
+    }
   }
   const cy = L.portrait ? 190 : 150;
   game.combo.forEach((c, i) => {
@@ -1251,9 +1360,13 @@ function renderFightScreen(L) {
   }
   if (m.phase === 'matchEnd') {
     const w = m.result.winner;
-    const text = w === -1 ? 'SERI!' : w === game.mySide ? 'KAMU MENANG!' : 'KAMU KALAH!';
     dim(Math.min(0.5, game.endT / 60));
-    banner(text, Math.min(0.8, game.endT / 110), w !== -1 && w !== game.mySide ? '#ff3b3b' : '#ffd23f', 90 * big, L);
+    if (game.spectating) {
+      banner(w === -1 ? 'SERI!' : `${m.fighters[w].def.name} MENANG!`, Math.min(0.8, game.endT / 110), '#ffd23f', 60 * big, L);
+    } else {
+      const text = w === -1 ? 'SERI!' : w === game.mySide ? 'KAMU MENANG!' : 'KAMU KALAH!';
+      banner(text, Math.min(0.8, game.endT / 110), w !== -1 && w !== game.mySide ? '#ff3b3b' : '#ffd23f', 90 * big, L);
+    }
   }
   if (game.paused) pauseMenu(L);
   if (!isTouch && m.phase !== 'matchEnd' && m.round === 1 && m.timer > (m.roundTime - 10) * 60) {
