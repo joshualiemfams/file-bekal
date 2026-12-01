@@ -281,3 +281,5 @@ input,select{min-height:42px}
 @media(max-width:760px){.login-logo{width:190px;height:80px}}
 
 .bp-paid-list>div{align-items:center;flex-wrap:wrap}.bp-paid-list>div>span{flex:1;min-width:140px}.bp-paid-list .outline-button{padding:7px 12px;font-size:12px}
+
+.copy-amount{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.copy-btn{display:inline-flex;align-items:center;gap:4px;border:1px solid #e5d3b5;background:#fffaf0;color:#8a4b16;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:700}.copy-btn.copied{background:#e8f4ec;border-color:#b9dcc5;color:#24633b}
